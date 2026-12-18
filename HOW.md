@@ -113,6 +113,10 @@ All times are UTC, on 2026-12-18. [`JOURNEY.md`](JOURNEY.md) has every step.
 | 21:55 | First proof build: Rattle's logic and library check (27 min, once); two goals open in `digit` |
 | 21:59 | Second proof build passes, with no axioms; the tests pass |
 | 22:03 | All seven broken copies refused, each for the right reason |
+| 22:15 | Stages 3 and 4 done, 9 and 7 minutes, from stage 2's build |
+| 22:23 | The proofs pass again from scratch with stage 3's compiler, library included, in 9.5 minutes |
+| 22:24 | Stage 5, built by stage 4, equals stage 4 byte for byte: the bootstrap is complete |
+| 22:32 | The proofs pass again with stage 4's compiler, the final one; all seven broken copies refused |
 
 What made it fast:
 
@@ -120,8 +124,9 @@ What made it fast:
   over between machines: after merging 16 shards, re-checking all 509 parsed modules took a
   minute.
 - **Proving before the compiler was final.** The part of the compiler that checks proofs is AnTT,
-  which Cargo builds with full optimization in every stage, so the stage 2 compiler checked the
-  proofs while stages 3 and 4 were still building.
+  which Cargo builds with full optimization in every stage, so the stage 2 compiler was fast
+  enough to check the proofs while stages 3 and 4 were still building: 27 minutes with
+  Rattle's library, where stage 3's later took 9.5 and stage 4's took 13.
 - **Lemmas first.** 16 lemmas about the specs were checked with AnTT alone while the compiler
   built, so when the compiler arrived only the code's own goals were left. The default tactic
   proved all but two of those, and a 17th lemma closed them.
@@ -133,3 +138,6 @@ What went wrong:
   before it has failed, even when a later job has redone its work. Every job now says when it
   runs.
 - `/mnt/bazel` needed `sudo`, which cost one proof run of two seconds.
+- The re-check with stage 3's compiler proved the crates, but its seven mutant jobs looked for a
+  compiler again, found stage 4's, which had appeared meanwhile, and stopped at the hash check.
+  They now take exactly the proof job's compiler.

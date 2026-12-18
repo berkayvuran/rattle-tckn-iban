@@ -106,3 +106,12 @@ Each entry is written when it happens: what ran, how long it took, and what brok
 - 22:06 UTC: from the empty repository to here, 3 h 33 min of wall time and about 15
   runner-hours, at no cost. Stages 3 and 4 still build, and later workflows will use them; the
   verdict above doesn't depend on them.
+- 22:15 UTC: stages 3 and 4 done in 9 and 7 minutes (run 50397028342), from stage 2's build.
+- 22:23 UTC: the proofs pass again from scratch with stage 3's compiler, Rattle's library
+  included, in 9.5 minutes (run 50399376160). Its mutant jobs stopped before building: they
+  searched for a compiler again and found stage 4's, which had just appeared. Fixed: they now
+  take the proof job's compiler.
+- 22:24 UTC: stage 5, which stage 4 builds, equals stage 4 byte for byte (sha256 `f33002fb…`),
+  as `rattle/bootstrap.sh` requires (run 50400045737). The bootstrap is complete.
+- 22:32 UTC: the proofs pass again from scratch with stage 4's compiler, the final one, in 13
+  minutes (run 50399828902). The tests pass, and all seven broken copies are refused again.

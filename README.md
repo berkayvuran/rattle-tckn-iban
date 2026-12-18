@@ -14,16 +14,19 @@ explains the strategy.
 
 **Both validators are proved: the full `bazel build` of both crates passes, and it fails unless
 every proof checks** ([run 50396792407](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50396792407),
-2026-12-18 21:59 UTC). It printed no axioms, so the proofs assume none.
+2026-12-18 21:59 UTC). It printed no axioms, so the proofs assume none. The same build passed
+again from scratch, Rattle's own library included, with the final compiler of the bootstrap
+([run 50399828902](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50399828902)).
 
 - [x] The rules, written as specs in AnTT: [`checks/specs/Lib.antt`](checks/specs/Lib.antt)
 - [x] The code and its contracts: [`checks/src/lib.rt`](checks/src/lib.rt)
 - [x] The lemmas that the proofs rest on, 17 of them ([`lemmas/`](lemmas)): 16 checked with AnTT
       alone before the compiler existed (one needed a second try), and one written after the
       first proof build
-- [x] The first two of the five stages of Rattle's bootstrap, built from source on free runners:
-      stage 1 in 2 h 7 min and stage 2 in 32 min, with the slowest phases split across 16
-      machines at once
+- [x] All five stages of Rattle's bootstrap, built from source on free runners: stage 1 in
+      2 h 7 min, stage 2 in 32 min, stages 3 and 4 in under ten minutes each, with the slowest
+      phases split across 16 machines at once. Stage 5, which stage 4 builds, came out equal to
+      stage 4 byte for byte, as Rattle's bootstrap requires
 - [x] The full proof check. The first build with a compiler left two goals open, both in the
       helper `digit`; one lemma and two short answers closed them, and the second build passed
 - [x] Seven deliberately broken copies of the code, each refused by the build for the right
@@ -31,15 +34,17 @@ every proof checks** ([run 50396792407](https://github.com/berkayvuran/rattle-tc
 - [x] The tests (`bazel test //tr/checks:checks_test`) and the command line tool
 
 From an empty repository to a passing build took 3 hours 33 minutes of wall time, about 15
-runner-hours on up to 20 free runners at once, and no money.
+runner-hours on up to 20 free runners at once, and no money. The whole bootstrap, stage 5
+included, was done 25 minutes later.
 
-The proofs were checked with the compiler of stage 2 of the bootstrap's five
-(`build/stage2/rattle`, sha256 `3afba12b…`): the whole compiler, built by stage 1. Its proof
-checker is its AnTT part, which Cargo builds with full optimization in every stage, which is why
-it was fast enough to use. Rattle's own bootstrap goes on to stages 3 to 5 and checks that stages
-4 and 5 are equal byte for byte; that check was not run here, and a re-check of the proofs with a
-later stage's compiler is still to come. [`evidence/`](evidence) keeps the logs, the compiler's
-hash and the proved commit.
+The first passing build used the compiler of stage 2 of the bootstrap's five
+(`build/stage2/rattle`, sha256 `3afba12b…`): the whole compiler, built by stage 1, while the later
+stages were still building. Its proof checker, the AnTT part, is built with full optimization in
+every stage, so even stage 2 was fast enough to use: its first build, with Rattle's library,
+took 27 minutes, against 9.5 with stage 3's compiler and 13 with stage 4's. The proofs were then
+checked again from scratch with both of those, and passed each time; stage 4's is the final
+compiler (sha256 `f33002fb…`), which stage 5 reproduced exactly. [`evidence/`](evidence) keeps
+the logs, the compilers' hashes and the proved commit.
 
 ### The broken copies
 

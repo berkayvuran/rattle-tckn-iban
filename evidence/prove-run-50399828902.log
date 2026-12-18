@@ -1,0 +1,70 @@
+[The compiler] # The fastest compiler that a bootstrap has made: stage 4 (O3) from either pipeline, else
+[The compiler] # stage 3 (a dev build) from the fast one.
+[The compiler] run="" name="rattle-compiler"
+[The compiler] if [ -z "$run" ]; then
+[The compiler]   for name in rattle-compiler-stage4 rattle-compiler rattle-compiler-stage3 stage2; do
+[The compiler]     run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=1" --jq '.artifacts[0].workflow_run.id // empty')
+[The compiler]     [ -z "$run" ] || break
+[The compiler]   done
+[The compiler] fi
+[The compiler] if [ -z "$run" ]; then
+[The compiler]   echo "::notice::No compiler yet: no bootstrap has finished, so no proof was checked."
+[The compiler]   echo "ready=false" >> "$GITHUB_OUTPUT"
+[The compiler]   # A push before any compiler exists is no failure, but a request to prove is.
+[The compiler]   [ "workflow_dispatch" != workflow_dispatch ] || exit 1
+[The compiler]   exit 0
+[The compiler] fi
+[The compiler] gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$WORK/compiler"
+[The compiler] # A stage's packed build folder, such as stage2, has the compiler inside.
+[The compiler] if [ -e "$WORK/compiler/build.tar.zst" ]; then
+[The compiler]   (cd "$WORK/compiler" && zstd -d -c build.tar.zst | tar -x --wildcards 'build/stage*/rattle')
+[The compiler] fi
+[The compiler] compiler=$(find "$WORK/compiler" -name rattle -type f | sort | tail -1)
+[The compiler] echo "compiler: $compiler, from $name of run $run"
+[The compiler] echo "ready=true" >> "$GITHUB_OUTPUT"
+[The compiler] echo "path=$compiler" >> "$GITHUB_OUTPUT"
+[The compiler] echo "sha=$(sha256sum "$compiler" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+[The compiler] compiler: /mnt/w/compiler/rattle, from rattle-compiler-stage4 of run 50397028342
+[Prove] cd "$WORK/rattle/rattle"
+[Prove] set -o pipefail
+[Prove] time bazel --output_user_root=/mnt/bazel build --disk_cache=/mnt/bazel-disk //tr/checks //tr/validate 2>&1 | tee "$WORK/prove.log"
+[Prove] 2026/12/18 22:16:19 Downloading https://releases.bazel.build/9.3.1/release/bazel-9.3.1-linux-x86_64...
+[Prove] Extracting Bazel installation...
+[Prove] Starting local Bazel server (9.3.1) and connecting to it...
+[Prove] INFO: Invocation ID: 5e7bf9b2-352e-4a16-9669-57c2e7016ba0
+[Prove] INFO: Analyzed 2 targets (175 packages loaded, 8157 targets configured).
+[Prove] INFO: Found 2 targets...
+[Prove] INFO: Elapsed time: 781.330s, Critical Path: 710.21s
+[Prove] INFO: 81 processes: 12 internal, 69 processwrapper-sandbox.
+[Prove] INFO: Build completed successfully, 81 total actions
+[Prove] real	13m4.615s
+[Prove] user	0m1.076s
+[Prove] sys	0m0.551s
+[Test] cd "$WORK/rattle/rattle"
+[Test] bazel --output_user_root=/mnt/bazel test --disk_cache=/mnt/bazel-disk //tr/checks:checks_test
+[Test] INFO: Invocation ID: cc3f005b-cc91-4d57-9e1c-edeb7936784b
+[Test] INFO: Analyzed target //tr/checks:checks_test (3 packages loaded, 27 targets configured).
+[Test] INFO: Found 1 test target...
+[Test] Target //tr/checks:checks_test up-to-date:
+[Test]   bazel-bin/tr/checks/checks_test.sh
+[Test] INFO: Elapsed time: 9.073s, Critical Path: 8.10s
+[Test] INFO: 22 processes: 6 internal, 17 processwrapper-sandbox.
+[Test] INFO: Build completed successfully, 22 total actions
+[Test] //tr/checks:checks_test                                                  PASSED in 0.1s
+[Test] Executed 1 out of 1 test: 1 test passes.
+[Run] cd "$WORK/rattle/rattle"
+[Run] bazel --output_user_root=/mnt/bazel run --disk_cache=/mnt/bazel-disk //tr/validate -- \
+[Run]   19090909018 10000000147 TR391234501234567890123456 TR391234501234567890123465 || true
+[Run] INFO: Invocation ID: 9ee18d58-1a62-4735-aaaa-b382103aef07
+[Run] INFO: Analyzed target //tr/validate:validate (1 packages loaded, 4 targets configured).
+[Run] INFO: Found 1 target...
+[Run] Target //tr/validate:validate up-to-date:
+[Run]   bazel-bin/tr/validate/validate
+[Run] INFO: Elapsed time: 0.475s, Critical Path: 0.02s
+[Run] INFO: 1 process: 14 action cache hit, 1 internal.
+[Run] INFO: Build completed successfully, 1 total action
+[Run] INFO: Running command line: bazel-bin/tr/validate/validate <args omitted>
+[Run] 19090909018: valid TC Kimlik No
+[Run] 10000000147: neither
+[Run] TR391234501234567890123456: valid Turkish IBAN
+[Run] TR391234501234567890123465: neither
