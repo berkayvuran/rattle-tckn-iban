@@ -35,7 +35,7 @@ jobs:
 
       - name: Room
         run: |
-          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          sudo mkdir -p "$WORK" /mnt/bazel /mnt/bazel-disk && sudo chown "$USER" "$WORK" /mnt/bazel /mnt/bazel-disk
           sudo fallocate -l 16G /mnt/swap-rattle && sudo chmod 600 /mnt/swap-rattle
           sudo mkswap /mnt/swap-rattle > /dev/null && sudo swapon /mnt/swap-rattle
           echo "cores: $(nproc)"; free -g; df -h /mnt
@@ -135,7 +135,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Room
         run: |
-          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          sudo mkdir -p "$WORK" /mnt/bazel /mnt/bazel-disk && sudo chown "$USER" "$WORK" /mnt/bazel /mnt/bazel-disk
           sudo fallocate -l 16G /mnt/swap-rattle && sudo chmod 600 /mnt/swap-rattle
           sudo mkswap /mnt/swap-rattle > /dev/null && sudo swapon /mnt/swap-rattle
       - name: The same compiler
