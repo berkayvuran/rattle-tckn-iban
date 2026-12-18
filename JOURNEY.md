@@ -68,3 +68,9 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   then 418 code pieces to compute, which 16 shards now share.
 - 20:50 UTC: the 16 code-piece shards took 20 to 32 minutes each. `finish`, which checks the
   backend's theorem for these pieces and assembles the stage 1 executable, started at 20:49.
+- 20:54 UTC: **stage 1 is done.** `finish` took 2 min 40 s: the backend's theorem for the pieces,
+  then the executable. As Rattle's README warns, it notes 11 functions that aren't compiled, all
+  floating-point ones such as `core::num::_::sqrt`, which the compiler doesn't call. Stage 1 took
+  2 h 7 min of wall time from the first job, where one runner would have needed many hours.
+  Stage 2's chain of interfaces started at once. The first run's backup `finish` job was
+  cancelled, since the sharded path got there first.
