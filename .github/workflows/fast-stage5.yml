@@ -1,0 +1,114 @@
+# Stage 5 of the bootstrap: stage 4 rebuilds the compiler, and the result has to equal stage 4
+# byte for byte, as rattle/bootstrap.sh requires. It takes a build folder after stage 4.
+name: Fast bootstrap, stage 5 and the fixed point
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_run:
+        description: The run that has the build folder after stage 4
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  WORK: /mnt/w
+
+jobs:
+  chain5:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage4
+          path: ${{ env.WORK }}/in
+          run-id: ${{ inputs.from_run }}
+          github-token: ${{ github.token }}
+      - name: Unpack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+      - name: Stage 5, the chain of interfaces and bodies
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-stage.sh" chain 5
+      - name: Pack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/pack.sh" "$WORK/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chain5
+          path: ${{ env.WORK }}/out
+          compression-level: 0
+          retention-days: 7
+
+  shard5:
+    needs: chain5
+    if: always() && needs.chain5.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain5
+          path: ${{ env.WORK }}/in
+      - name: Unpack
+        run: |
+          cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+          touch "$WORK/marker"
+      - name: Stage 5, shard ${{ matrix.shard }} of 16
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: 16
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/fast-stage.sh" shard 5
+      - name: Pack what this shard wrote
+        if: always()
+        run: |
+          cd "$WORK/rattle/rattle"
+          find build -newer "$WORK/marker" -type f -print0 | tar --null -T - -c | zstd -T0 -3 > "$WORK/delta.tar.zst"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delta-s5-${{ matrix.shard }}
+          path: ${{ env.WORK }}/delta.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+  link5:
+    needs: [chain5, shard5]
+    if: always() && needs.chain5.result == 'success' && needs.shard5.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain5
+          path: ${{ env.WORK }}/in
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: delta-s5-*
+          path: ${{ env.WORK }}/deltas
+      - name: Unpack and merge the shards
+        run: |
+          cd "$WORK/rattle/rattle"
+          "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+          for delta in "$WORK"/deltas/*/delta.tar.zst; do zstd -d -c "$delta" | tar -x; done
+      - name: Stage 5, the rest
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-stage.sh" link 5
+      - name: Stages 4 and 5 are equal, byte for byte
+        run: |
+          cd "$WORK/rattle/rattle"
+          # The stages' own outputs, as rattle/bootstrap.sh compares them; the .ok markers and the
+          # make file are this repository's.
+          diff --recursive --brief --exclude='*.ok' --exclude=chain.mk build/stage4 build/stage5
+          sha256sum build/stage4/rattle build/stage5/rattle
+          echo "Stages 4 and 5 are equal."

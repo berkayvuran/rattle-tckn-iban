@@ -19,6 +19,8 @@ case $stage in
   2) compiler=build/stage1/bootstrap with="" options=() ;;
   3) compiler=build/stage2/rattle with=bodies options=() ;;
   4) compiler=build/stage3/rattle with=bodies options=(-O3 --profile compiler/cli/rattle/profile.txt) ;;
+  # Stage 5 is stage 4 again, built by stage 4. The two have to be equal, byte for byte.
+  5) compiler=build/stage4/rattle with=bodies options=(-O3 --profile compiler/cli/rattle/profile.txt) ;;
   *) echo "no stage $stage" >&2; exit 2 ;;
 esac
 mkdir -p "$folder" build/done
