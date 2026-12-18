@@ -54,7 +54,20 @@ iban-number body check =
   horner-cong (((h % 97) * 10000 + 2927) % 97) (h * 10000 + 2927) check omega
     ∙ ap (λ n. n % 97) (sym joined)
 
+pub all_digits-bounds : (text : List ℕ) (k : ℕ) → all_digits text ≡ true → k < length text
+    → (48 ≤ get_or text k 0) × (get_or text k 0 ≤ 57)
+all_digits-bounds text k h lt = grind (all_digits-at text k h lt)
+
+pub mod97_after-some : (start r : ℕ) (text : List ℕ) → mod97_after start text ≡ Some r
+    → (all_digits text ≡ true) × (r ≡ horner start (values text) % 97)
+mod97_after-some start r text h = grind
+
+pub mod97_after-none : (start : ℕ) (text : List ℕ) → mod97_after start text ≡ None
+    → all_digits text ≡ false
+mod97_after-none start text h = grind
+
 -- ---- The default tactic, which tries each goal that isn't answered below
 
 pub ruleset default_tactic =
-  (with_elements, all_digits-at, mod97_after-digit, mod97_after-other, mod97_after-end, tenth-digit, iban-number)
+  (with_elements, all_digits-at, all_digits-bounds, mod97_after-digit, mod97_after-other, mod97_after-end,
+   mod97_after-some, mod97_after-none, tenth-digit, iban-number)

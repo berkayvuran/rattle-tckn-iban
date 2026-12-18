@@ -29,6 +29,17 @@ jobs:
     timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
+      - name: Wait for the translate shards of that run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 150); do
+            done_shards=$(gh run view "${{ inputs.from_run }}" -R "$GITHUB_REPOSITORY" --json jobs --jq '[.jobs[] | select(.name | startswith("translate")) | select(.status == "completed")] | length')
+            echo "$(date -u +%T): $done_shards of 16 translate shards done"
+            [ "$done_shards" -lt 16 ] || exit 0
+            sleep 120
+          done
+          exit 1
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@v4
         with:
