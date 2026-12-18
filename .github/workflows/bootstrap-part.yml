@@ -1,0 +1,114 @@
+# One part of the compiler's bootstrap. Each part runs for at most five hours, saves the build folder
+# as an artifact, and the next part goes on from there. See ci/bootstrap-step.sh.
+name: Bootstrap part
+
+on:
+  workflow_call:
+    inputs:
+      part:
+        type: number
+        required: true
+      previous:
+        type: number
+        required: true
+    outputs:
+      finished:
+        value: ${{ jobs.part.outputs.finished }}
+
+env:
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  WORK: /mnt/w
+
+jobs:
+  part:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    outputs:
+      finished: ${{ steps.check.outputs.finished }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The machine
+        run: |
+          echo "cores: $(nproc)"; free -g; df -h / /mnt; uname -r
+          echo "avx2: $(grep -c avx2 /proc/cpuinfo)"; grep -m1 'model name' /proc/cpuinfo
+          [ "$(grep -c avx2 /proc/cpuinfo)" -gt 0 ]
+
+      - name: Room and tools
+        run: |
+          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          sudo fallocate -l 24G /mnt/swap-rattle && sudo chmod 600 /mnt/swap-rattle
+          sudo mkswap /mnt/swap-rattle > /dev/null && sudo swapon /mnt/swap-rattle
+          sudo apt-get install -y -qq gawk zstd > /dev/null
+          free -g; df -h /mnt
+
+      - name: Rattle's source
+        run: |
+          git init -q "$WORK/rattle" && cd "$WORK/rattle"
+          git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%H %cd'
+
+      - name: The last part's state
+        if: inputs.previous > 0
+        uses: actions/download-artifact@v4
+        with:
+          name: state-${{ inputs.previous }}
+          path: ${{ env.WORK }}/state
+
+      - name: Unpack
+        if: inputs.previous > 0
+        run: |
+          cd "$WORK/rattle/rattle"
+          zstd -d -c "$WORK/state/build.tar.zst" | tar -x
+          rm -rf "$WORK/state"
+          cat build/done/timeline.txt
+
+      - name: Rust
+        run: |
+          cd "$WORK/rattle/antt"
+          rustup toolchain install
+          rustup target add x86_64-unknown-linux-musl
+          cargo fetch --locked
+
+      - name: Bootstrap
+        run: |
+          mkdir -p "$WORK/rattle/rattle/build/done"
+          (while sleep 300; do
+            line="$(date -u +%FT%TZ) part ${{ inputs.part }}: $(free -m | awk '/Mem:/ { printf "used %sM, available %sM", $3, $7 } /Swap:/ { printf ", swap %sM", $3 }'), $(df -h /mnt | awk 'NR == 2 { print "disk " $3 }')"
+            echo "--- $line"; echo "$line" >> "$WORK/rattle/rattle/build/done/memory.txt"
+          done) &
+          ci/bootstrap-step.sh "$WORK/rattle/rattle" $((300 * 60))
+
+      - id: check
+        if: always()
+        run: echo "finished=$([ -e "$WORK/rattle/rattle/build/rattle" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Pack
+        if: always()
+        run: |
+          cd "$WORK/rattle/rattle"
+          cat build/done/timeline.txt || true
+          du -sh build/* 2> /dev/null | sort -h | tail -8
+          tar -c build | zstd -T0 -3 > "$WORK/build.tar.zst"
+          ls -la "$WORK/build.tar.zst"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: state-${{ inputs.part }}
+          path: ${{ env.WORK }}/build.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+      - name: The compiler, for the proof runs
+        if: steps.check.outputs.finished == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rattle-compiler
+          path: |
+            ${{ env.WORK }}/rattle/rattle/build/rattle
+            ${{ env.WORK }}/rattle/rattle/build/done/timeline.txt
+            ${{ env.WORK }}/rattle/rattle/build/done/memory.txt
+          retention-days: 90
+          overwrite: true

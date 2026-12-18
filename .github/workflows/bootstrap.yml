@@ -1,0 +1,44 @@
+# Builds the Rattle compiler from source on free GitHub runners, as a chain of parts.
+name: Bootstrap the compiler
+
+on: workflow_dispatch
+
+jobs:
+  part1:
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 1, previous: 0 }
+  part2:
+    needs: part1
+    if: needs.part1.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 2, previous: 1 }
+  part3:
+    needs: part2
+    if: needs.part2.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 3, previous: 2 }
+  part4:
+    needs: part3
+    if: needs.part3.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 4, previous: 3 }
+  part5:
+    needs: part4
+    if: needs.part4.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 5, previous: 4 }
+  part6:
+    needs: part5
+    if: needs.part5.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 6, previous: 5 }
+  part7:
+    needs: part6
+    if: needs.part6.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 7, previous: 6 }
+  part8:
+    needs: part7
+    if: needs.part7.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 8, previous: 7 }
