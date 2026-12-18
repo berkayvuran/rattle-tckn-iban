@@ -23,3 +23,12 @@ Each entry is written when it happens: what ran, how long it took, and what brok
     such as 19090909018 (`7 × 1 − 36`).
   - The IBAN check never builds the 28-digit number: it keeps the remainder by 97 as it reads
     each digit, and the proof shows that this gives the remainder of the whole number.
+- 18:40 UTC: asked to parallelize as much as possible. Stage 1 is 76 crates and 16.5 MB of
+  source, in about 560 parsing batches and about 2,800 translation batches, each its own AnTT
+  process. Its steps skip work whose output file exists, so the two big phases can be cut into
+  shards on many runners and merged. `ci/patch-stage0.py` makes three edits to Rattle's
+  scripts, each inert unless a variable is set.
+- 18:47 UTC: fast bootstrap run 50364296562 started: AnTT and the work list on one runner, then
+  16 parsing shards, a merge with the names phase, 16 translation shards, and the rest. The
+  backend's theorem is checked on a runner of its own in parallel. The one-machine chain
+  (50360368333) keeps running as a fallback.

@@ -14,4 +14,6 @@ as a chain of jobs that each resume where the last one stopped
 what was not, once a full `bazel build` has passed.
 
 The code and proofs are written by Claude (Anthropic's model) with the Rattle and AnTT skills
-that ship with the language, and [`JOURNEY.md`](JOURNEY.md) logs every attempt.
+that ship with the language. [`HOW.md`](HOW.md) explains the strategy: free runners, a
+bootstrap cut into shards on sixteen machines, lemmas checked before the compiler exists, and
+deliberately broken copies that must fail. [`JOURNEY.md`](JOURNEY.md) logs every attempt.
