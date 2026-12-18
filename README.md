@@ -29,7 +29,7 @@ every proof checks** ([run 50396792407](https://github.com/berkayvuran/rattle-tc
 - [x] The tests (`bazel test //tr/checks:checks_test`) and the command line tool
 
 From an empty repository to a passing build took 3 hours 33 minutes of wall time, about 15
-runner-hours on up to 19 free runners at once, and no money.
+runner-hours on up to 20 free runners at once, and no money.
 
 The proofs were checked by the compiler of the bootstrap's stage 2 (`build/stage2/rattle`,
 sha256 `3afba12b…`), which is the whole compiler, built by stage 1. Proof checking runs in the
