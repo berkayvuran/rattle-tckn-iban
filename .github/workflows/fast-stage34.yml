@@ -1,0 +1,234 @@
+# Stages 3 and 4 of the bootstrap on many runners, from a build folder after stage 2. Every job
+# says when it runs, since GitHub skips a job by default once any job before it has failed, even a
+# shard whose work a later job redid.
+name: Fast bootstrap, stages 3 and 4
+
+on:
+  workflow_dispatch:
+    inputs:
+      from_run:
+        description: The run that has the build folder after stage 2
+        required: true
+      state:
+        description: That build folder's artifact
+        default: stage2
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  WORK: /mnt/w
+
+jobs:
+  chain3:
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.state }}
+          path: ${{ env.WORK }}/in
+          run-id: ${{ inputs.from_run }}
+          github-token: ${{ github.token }}
+      - name: Unpack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+      - name: Stage 3, the chain of interfaces and bodies
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-stage.sh" chain 3
+      - name: Pack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/pack.sh" "$WORK/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chain3
+          path: ${{ env.WORK }}/out
+          compression-level: 0
+          retention-days: 7
+
+  shard3:
+    needs: chain3
+    if: always() && needs.chain3.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain3
+          path: ${{ env.WORK }}/in
+      - name: Unpack
+        run: |
+          cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+          touch "$WORK/marker"
+      - name: Stage 3, shard ${{ matrix.shard }} of 16
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: 16
+        run: |
+          cd "$WORK/rattle/rattle"
+          status=0
+          timeout --kill-after=120 $((320 * 60)) "$GITHUB_WORKSPACE/ci/fast-stage.sh" shard 3 || status=$?
+          echo "status $status"; [ "$status" = 0 ] || [ "$status" = 124 ] || exit "$status"
+      - name: Pack what this shard wrote
+        if: always()
+        run: |
+          cd "$WORK/rattle/rattle"
+          find build -newer "$WORK/marker" -type f -print0 | tar --null -T - -c | zstd -T0 -3 > "$WORK/delta.tar.zst"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delta-s3-${{ matrix.shard }}
+          path: ${{ env.WORK }}/delta.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+  link3:
+    needs: [chain3, shard3]
+    if: always() && needs.chain3.result == 'success' && needs.shard3.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain3
+          path: ${{ env.WORK }}/in
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: delta-s3-*
+          path: ${{ env.WORK }}/deltas
+      - name: Unpack and merge the shards
+        run: |
+          cd "$WORK/rattle/rattle"
+          "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+          for delta in "$WORK"/deltas/*/delta.tar.zst; do zstd -d -c "$delta" | tar -x; done
+      - name: Stage 3, the rest
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-stage.sh" link 3
+      - name: Pack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/pack.sh" "$WORK/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage3
+          path: ${{ env.WORK }}/out
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rattle-compiler-stage3
+          path: |
+            ${{ env.WORK }}/rattle/rattle/build/stage3/rattle
+          retention-days: 90
+
+  chain4:
+    needs: link3
+    if: always() && needs.link3.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage3
+          path: ${{ env.WORK }}/in
+      - name: Unpack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+      - name: Stage 4, the chain of interfaces and bodies
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-stage.sh" chain 4
+      - name: Pack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/pack.sh" "$WORK/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chain4
+          path: ${{ env.WORK }}/out
+          compression-level: 0
+          retention-days: 7
+
+  shard4:
+    needs: chain4
+    if: always() && needs.chain4.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain4
+          path: ${{ env.WORK }}/in
+      - name: Unpack
+        run: |
+          cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+          touch "$WORK/marker"
+      - name: Stage 4, shard ${{ matrix.shard }} of 16
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: 16
+        run: |
+          cd "$WORK/rattle/rattle"
+          status=0
+          timeout --kill-after=120 $((320 * 60)) "$GITHUB_WORKSPACE/ci/fast-stage.sh" shard 4 || status=$?
+          echo "status $status"; [ "$status" = 0 ] || [ "$status" = 124 ] || exit "$status"
+      - name: Pack what this shard wrote
+        if: always()
+        run: |
+          cd "$WORK/rattle/rattle"
+          find build -newer "$WORK/marker" -type f -print0 | tar --null -T - -c | zstd -T0 -3 > "$WORK/delta.tar.zst"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delta-s4-${{ matrix.shard }}
+          path: ${{ env.WORK }}/delta.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+  link4:
+    needs: [chain4, shard4]
+    if: always() && needs.chain4.result == 'success' && needs.shard4.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: chain4
+          path: ${{ env.WORK }}/in
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: delta-s4-*
+          path: ${{ env.WORK }}/deltas
+      - name: Unpack and merge the shards
+        run: |
+          cd "$WORK/rattle/rattle"
+          "$GITHUB_WORKSPACE/ci/unpack.sh" "$WORK/in"
+          for delta in "$WORK"/deltas/*/delta.tar.zst; do zstd -d -c "$delta" | tar -x; done
+      - name: Stage 4, the rest
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-stage.sh" link 4
+      - name: Pack
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/pack.sh" "$WORK/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage4
+          path: ${{ env.WORK }}/out
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rattle-compiler-stage4
+          path: |
+            ${{ env.WORK }}/rattle/rattle/build/stage4/rattle
+          retention-days: 90
