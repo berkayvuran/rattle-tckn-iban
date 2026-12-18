@@ -16,8 +16,8 @@ own and without paying for compute. Every attempt is logged with its time in
 
 - [x] The rules, written as specs in AnTT: [`checks/specs/Lib.antt`](checks/specs/Lib.antt)
 - [x] The code and its contracts: [`checks/src/lib.rt`](checks/src/lib.rt)
-- [x] The lemmas that the proofs rest on, checked with AnTT alone: 13 of 13 admitted
-      ([`lemmas/`](lemmas), 12 of 13 on the first try)
+- [x] The lemmas that the proofs rest on, checked with AnTT alone: 16 of 16 admitted
+      ([`lemmas/`](lemmas); one needed a second try)
 - [ ] Rattle's compiler, bootstrapped on free runners: running, with its slowest phases split
       across 16 machines at once
 - [ ] The full proof check: `bazel build` of both crates, which fails unless every proof checks
