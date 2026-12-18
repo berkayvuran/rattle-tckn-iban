@@ -1,0 +1,83 @@
+//! Validators for the Turkish national ID number (TC Kimlik No) and for Turkish IBANs.
+//!
+//! Each public function's contract says that it returns exactly what `specs/Lib.antt` defines,
+//! and building the crate proves it. The crate is total: nothing here panics or loops forever.
+
+#![targets("x86_64-linux")]
+#![total]
+
+#[cfg(test)]
+mod tests;
+
+/// Whether `id` is a valid TC Kimlik No: eleven digits, the first not 0, and two check digits.
+pub fn tckn_is_valid(id: &[u8]) -> bool
+    ensures { result ≡ specs.tckn_ok id.now }
+{
+    if id.len() != 11 || !digits_only(id) || id[0] == b'0' {
+        return false;
+    }
+    let odd = digit(id, 0) + digit(id, 2) + digit(id, 4) + digit(id, 6) + digit(id, 8);
+    let even = digit(id, 1) + digit(id, 3) + digit(id, 5) + digit(id, 7);
+    let tenth = digit(id, 9);
+    // 9 × even is −even mod 10, so this is (7 × odd − even) mod 10 with no negative step.
+    (odd * 7 + even * 9) % 10 == tenth && (odd + even + tenth) % 10 == digit(id, 10)
+}
+
+/// Whether `iban` is a valid Turkish IBAN: "TR", two check digits and 22 more digits, whose
+/// ISO 7064 MOD 97-10 check holds.
+pub fn tr_iban_is_valid(iban: &[u8]) -> bool
+    ensures { result ≡ specs.tr_iban_ok iban.now }
+{
+    if iban.len() != 26 || iban[0] != b'T' || iban[1] != b'R' {
+        return false;
+    }
+    // The number starts with the 22 digits after the check digits.
+    let body = match mod97_digits(0, &iban[4..]) {
+        Some(remainder) => remainder,
+        None => return false,
+    };
+    // Then come "TR", as 29 and 27, and the two check digits.
+    match mod97_digits((body * 10000 + 2927) % 97, &iban[2..4]) {
+        Some(remainder) => remainder == 1,
+        None => false,
+    }
+}
+
+/// Whether every byte of `text` is an ASCII digit.
+fn digits_only(text: &[u8]) -> bool
+    ensures { result ≡ specs.all_digits text.now }
+{
+    for &b in text {
+        if b < b'0' || b > b'9' {
+            return false;
+        }
+    }
+    true
+}
+
+/// The value of the digit at index `k`.
+fn digit(text: &[u8], k: usize) -> u32
+    requires { k < length text.now }
+    requires { specs.all_digits text.now ≡ true }
+    ensures value { result ≡ specs.digit_at text.now (k + 1) }
+    ensures small { result < 10 }
+{
+    (text[k] - b'0') as u32
+}
+
+/// The remainder by 97 of the number that the digits of `text` continue after `start`, or
+/// `None` if `text` has a byte that isn't a digit.
+fn mod97_digits(start: u32, text: &[u8]) -> Option<u32>
+    requires { start < 97 }
+    ensures value { result ≡ specs.mod97_after start text.now }
+    ensures small { (r : ℕ) → result ≡ Some r → r < 97 }
+{
+    let mut remainder = start;
+    for &b in text {
+        if b < b'0' || b > b'9' {
+            return None;
+        }
+        remainder = (remainder * 10 + (b - b'0') as u32) % 97;
+    }
+    Some(remainder)
+}

@@ -1,0 +1,25 @@
+//! Says, for each argument, whether it is a valid TC Kimlik No, a valid Turkish IBAN, or neither.
+//! The answers come from the proved functions of `checks`; this file is only proved safe.
+
+#![dialect(Rust)]
+
+use checks::{tckn_is_valid, tr_iban_is_valid};
+
+fn main() -> u8 {
+    let mut status = 0;
+    let mut arguments = std::env::args();
+    arguments.next();
+    for argument in arguments {
+        let bytes = argument.as_bytes();
+        let verdict = if tckn_is_valid(bytes) {
+            "valid TC Kimlik No"
+        } else if tr_iban_is_valid(bytes) {
+            "valid Turkish IBAN"
+        } else {
+            status = 1;
+            "neither"
+        };
+        println!("{argument}: {verdict}");
+    }
+    status
+}

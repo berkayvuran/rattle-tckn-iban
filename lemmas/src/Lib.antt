@@ -8,7 +8,7 @@ from native.List use drop, get_or, length, take
 from std.Bool use Bool, cond, false, not, true, ◌&&◌
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
-from std.Path use refl, sym, ◌≡◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 -- ---- The specs
 
@@ -57,3 +57,22 @@ mod97_after-other start b rest h = grind_qf
 
 pub mod97_after-end : (start : ℕ) → start < 97 → mod97_after start [] ≡ some start
 mod97_after-end start h = grind
+
+-- The TC Kimlik No's tenth digit: (7 × odd + 9 × even) mod 10 = d₁₀ says the same as
+-- 7 × odd ≡ even + d₁₀ (mod 10), for a digit d₁₀.
+pub tenth-digit : (odd even tenth : ℕ) → tenth < 10
+    → eqb ((odd * 7 + even * 9) % 10) tenth ≡ eqb ((7 * odd) % 10) ((even + tenth) % 10)
+tenth-digit odd even tenth small = grind
+
+-- The IBAN's number: the 22 digits after the check digits, then "TR" as 29 and 27, then the
+-- check digits, taken by 97 as the code takes it.
+pub iban-number : (body check : List ℕ)
+    → horner (((horner 0 body % 97) * 10000 + 2927) % 97) check % 97
+      ≡ horner 0 (body ++ [ 2, 9, 2, 7 ] ++ check) % 97
+iban-number body check =
+  let h : ℕ = horner 0 body in
+  let e : (((h * 10 + 2) * 10 + 9) * 10 + 2) * 10 + 7 ≡ h * 10000 + 2927 = omega in
+  let joined : horner 0 (body ++ [ 2, 9, 2, 7 ] ++ check) ≡ horner (h * 10000 + 2927) check =
+        horner-append 0 body ([ 2, 9, 2, 7 ] ++ check) ∙ ap (λ x. horner x check) e in
+  horner-cong (((h % 97) * 10000 + 2927) % 97) (h * 10000 + 2927) check omega
+    ∙ ap (λ n. n % 97) (sym joined)

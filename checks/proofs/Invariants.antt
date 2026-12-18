@@ -1,0 +1,19 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.checks.crate.given use digits_only-given, mod97_digits-given
+from Rattle.checks.specs use all_digits, mod97_after
+from RattleGenerated.Prelude use ℕ, ◌<◌, ◌≡◌
+
+-- What the bytes left to read decide is what the whole text decides: those read were digits.
+abbrev pub digits_only {𝓁} : digits_only-given {𝓁, _}
+digits_only = record {
+  loop-b = λ now. all_digits now.text.now ≡ all_digits now.b-iterator;
+}
+
+-- Going on from the remainder so far through the bytes left gives what the whole text gives.
+abbrev pub mod97_digits {𝓁} : mod97_digits-given {𝓁, _}
+mod97_digits = record {
+  loop-b = λ now. (now.remainder < 97)
+    × (mod97_after now.start now.text.now ≡ mod97_after now.remainder now.b-iterator);
+}

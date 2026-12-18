@@ -1,0 +1,59 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from Rattle.checks.specs use all_digits, horner, is_digit, mod97_after, values
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, length, not, take, true, ℕ,
+    ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use get_or
+from std.Path use ap, refl, sym, ◌∙◌
+
+-- ---- Lemmas about the specs, by induction. They were first checked with AnTT alone, in lemmas/.
+
+pub all_digits-at : (text : List ℕ) (k : ℕ) → all_digits text ≡ true → k < length text
+    → is_digit (get_or text k 0) ≡ true
+all_digits-at [] k h lt = absurd omega
+all_digits-at (b ∷ rest) zero h lt = grind_qf
+all_digits-at (b ∷ rest) (suc k) h lt = all_digits-at rest k grind_qf omega
+
+pub horner-cong : (x y : ℕ) (vs : List ℕ) → x % 97 ≡ y % 97 → horner x vs % 97 ≡ horner y vs % 97
+horner-cong x y [] h = h
+horner-cong x y (v ∷ vs) h = horner-cong (x * 10 + v) (y * 10 + v) vs omega
+
+pub horner-append : (x : ℕ) (front back : List ℕ) → horner x (front ++ back) ≡ horner (horner x front) back
+horner-append x [] back = refl
+horner-append x (v ∷ front) back = horner-append (x * 10 + v) front back
+
+pub mod97_after-digit : (start b : ℕ) (rest : List ℕ) → is_digit b ≡ true
+    → mod97_after start (b ∷ rest) ≡ mod97_after ((start * 10 + (b - 48)) % 97) rest
+mod97_after-digit start b rest h =
+  grind (horner-cong ((start * 10 + (b - 48)) % 97) (start * 10 + (b - 48)) (values rest) omega)
+
+pub mod97_after-other : (start b : ℕ) (rest : List ℕ) → is_digit b ≡ false
+    → mod97_after start (b ∷ rest) ≡ None
+mod97_after-other start b rest h = grind_qf
+
+pub mod97_after-end : (start : ℕ) → start < 97 → mod97_after start [] ≡ Some start
+mod97_after-end start h = grind
+
+pub tenth-digit : (odd even tenth : ℕ) → tenth < 10
+    → eqb ((odd * 7 + even * 9) % 10) tenth ≡ eqb ((7 * odd) % 10) ((even + tenth) % 10)
+tenth-digit odd even tenth small = grind
+
+pub iban-number : (body check : List ℕ)
+    → horner (((horner 0 body % 97) * 10000 + 2927) % 97) check % 97
+      ≡ horner 0 (body ++ [ 2, 9, 2, 7 ] ++ check) % 97
+iban-number body check =
+  let h : ℕ = horner 0 body in
+  let e : (((h * 10 + 2) * 10 + 9) * 10 + 2) * 10 + 7 ≡ h * 10000 + 2927 = omega in
+  let joined : horner 0 (body ++ [ 2, 9, 2, 7 ] ++ check) ≡ horner (h * 10000 + 2927) check =
+        horner-append 0 body ([ 2, 9, 2, 7 ] ++ check) ∙ ap (λ x. horner x check) e in
+  horner-cong (((h % 97) * 10000 + 2927) % 97) (h * 10000 + 2927) check omega
+    ∙ ap (λ n. n % 97) (sym joined)
+
+-- ---- The default tactic, which tries each goal that isn't answered below
+
+pub ruleset default_tactic =
+  (with_elements, all_digits-at, mod97_after-digit, mod97_after-other, mod97_after-end, tenth-digit, iban-number)

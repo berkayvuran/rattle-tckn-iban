@@ -1,0 +1,95 @@
+# Builds the crates inside a Rattle checkout, which checks every proof, then runs the tests and the
+# tool. The compiler comes from the last bootstrap run that finished (bootstrap.yml).
+name: Prove
+
+on:
+  workflow_dispatch:
+    inputs:
+      bootstrap_run:
+        description: The run of bootstrap.yml whose compiler to use (default, the last that finished)
+        required: false
+  push:
+    paths: ["checks/**", "validate/**", ".github/workflows/prove.yml"]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  WORK: /mnt/w
+
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Room
+        run: |
+          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          sudo fallocate -l 16G /mnt/swap-rattle && sudo chmod 600 /mnt/swap-rattle
+          sudo mkswap /mnt/swap-rattle > /dev/null && sudo swapon /mnt/swap-rattle
+          echo "cores: $(nproc)"; free -g; df -h /mnt
+
+      - id: compiler
+        name: The compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="${{ inputs.bootstrap_run }}"
+          [ -n "$run" ] || run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow bootstrap.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run" ]; then
+            echo "::notice::No compiler yet: the bootstrap has not finished, so no proof was checked."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n rattle-compiler -D "$WORK/compiler"
+          echo "from bootstrap run $run"; cat "$WORK/compiler/done/timeline.txt"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$(sha256sum "$WORK/compiler/rattle" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Rattle's source, with this repository's crates under tr/
+        if: steps.compiler.outputs.ready == 'true'
+        run: |
+          git init -q "$WORK/rattle" && cd "$WORK/rattle"
+          git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
+          git checkout -q FETCH_HEAD
+          install -D -m 755 "$WORK/compiler/rattle" rattle/build/rattle
+          mkdir -p rattle/tr && cp -r "$GITHUB_WORKSPACE/checks" "$GITHUB_WORKSPACE/validate" rattle/tr/
+
+      - name: Bazel's cache
+        if: steps.compiler.outputs.ready == 'true'
+        uses: actions/cache@v4
+        with:
+          path: /mnt/bazel-disk
+          key: prove-${{ env.RATTLE_COMMIT }}-${{ steps.compiler.outputs.sha }}-${{ hashFiles('checks/**', 'validate/**') }}
+          restore-keys: prove-${{ env.RATTLE_COMMIT }}-${{ steps.compiler.outputs.sha }}-
+
+      - name: Prove
+        if: steps.compiler.outputs.ready == 'true'
+        run: |
+          cd "$WORK/rattle/rattle"
+          set -o pipefail
+          time bazel --output_user_root=/mnt/bazel build --disk_cache=/mnt/bazel-disk //tr/checks //tr/validate 2>&1 | tee "$WORK/prove.log"
+
+      - name: Test
+        if: steps.compiler.outputs.ready == 'true'
+        run: |
+          cd "$WORK/rattle/rattle"
+          bazel --output_user_root=/mnt/bazel test --disk_cache=/mnt/bazel-disk //tr/checks:checks_test
+
+      - name: Run
+        if: steps.compiler.outputs.ready == 'true'
+        run: |
+          cd "$WORK/rattle/rattle"
+          bazel --output_user_root=/mnt/bazel run --disk_cache=/mnt/bazel-disk //tr/validate -- \
+            19090909018 10000000147 TR391234501234567890123456 TR391234501234567890123465 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.compiler.outputs.ready == 'true'
+        with:
+          name: prove-log
+          path: ${{ env.WORK }}/prove.log
+          retention-days: 30

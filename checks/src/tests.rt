@@ -1,0 +1,32 @@
+//! Known answers. Every number here was computed from the published rules for this file and
+//! belongs to no one, as far as anyone can tell.
+
+use super::{tckn_is_valid, tr_iban_is_valid};
+
+#[test]
+fn tckn_known_answers() -> u8 {
+    let right = tckn_is_valid(b"10000000146")
+        && tckn_is_valid(b"12345678950")
+        // 7 × 1 − 36 is −29, whose remainder is 1. Code that keeps the sign of a remainder, as
+        // C, Java and JavaScript do, gets −9 and rejects this valid number.
+        && tckn_is_valid(b"19090909018")
+        && !tckn_is_valid(b"10000000147")
+        // The check digits hold, but the first digit is 0.
+        && !tckn_is_valid(b"01000000090")
+        && !tckn_is_valid(b"1000000014")
+        && !tckn_is_valid(b"1000000014a");
+    if right { 0 } else { 1 }
+}
+
+#[test]
+fn iban_known_answers() -> u8 {
+    let right = tr_iban_is_valid(b"TR391234501234567890123456")
+        && tr_iban_is_valid(b"TR409999900000000000000042")
+        && !tr_iban_is_valid(b"TR391234501234567890123457")
+        // Two digits swapped.
+        && !tr_iban_is_valid(b"TR391234501234567890123465")
+        && !tr_iban_is_valid(b"TR39123450123456789012345")
+        && !tr_iban_is_valid(b"tr391234501234567890123456")
+        && !tr_iban_is_valid(b"TR3912345012345678901234X6");
+    if right { 0 } else { 1 }
+}

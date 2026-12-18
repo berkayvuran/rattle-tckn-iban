@@ -1,0 +1,63 @@
+-- What the validators promise. A text is the list of its bytes, so the byte '0' is 48.
+
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, length, not, take, true, ℕ,
+    ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌∷◌
+from native.List use get_or
+
+-- ---- Digits
+
+abbrev pub is_digit : ℕ → Bool
+is_digit b = leb 48 b && leb b 57
+
+abbrev pub all_digits : List ℕ → Bool
+all_digits [] = true
+all_digits (b ∷ rest) = is_digit b && all_digits rest
+
+-- The value of the digit at position k, counted from 1 as the rules count.
+abbrev pub digit_at : List ℕ → ℕ → ℕ
+digit_at text k = get_or text (k - 1) 0 - 48
+
+-- ---- TC Kimlik No
+
+-- Eleven digits d₁ … d₁₁, where d₁ is not 0, and
+--   d₁₀ = (7 × (d₁ + d₃ + d₅ + d₇ + d₉) − (d₂ + d₄ + d₆ + d₈)) mod 10
+--   d₁₁ = (d₁ + d₂ + … + d₁₀) mod 10
+-- Subtraction on ℕ stops at 0, so the first rule is written as the congruence that it means,
+--   7 × (d₁ + d₃ + d₅ + d₇ + d₉) ≡ (d₂ + d₄ + d₆ + d₈) + d₁₀  (mod 10),
+-- which fixes d₁₀, since d₁₀ is a digit.
+abbrev pub tckn_ok : List ℕ → Bool
+tckn_ok id =
+  eqb (length id) 11 && all_digits id && not (eqb (digit_at id 1) 0)
+    && eqb ((7 * (digit_at id 1 + digit_at id 3 + digit_at id 5 + digit_at id 7 + digit_at id 9)) % 10)
+           ((digit_at id 2 + digit_at id 4 + digit_at id 6 + digit_at id 8 + digit_at id 10) % 10)
+    && eqb ((digit_at id 1 + digit_at id 2 + digit_at id 3 + digit_at id 4 + digit_at id 5
+              + digit_at id 6 + digit_at id 7 + digit_at id 8 + digit_at id 9 + digit_at id 10) % 10)
+           (digit_at id 11)
+
+-- ---- IBAN
+
+-- The number that decimal digits make, read after `start`: horner 12 [ 3, 4 ] is 1234.
+abbrev pub horner : ℕ → List ℕ → ℕ
+horner start [] = start
+horner start (v ∷ rest) = horner (start * 10 + v) rest
+
+-- The values of digits.
+abbrev pub values : List ℕ → List ℕ
+values [] = []
+values (b ∷ rest) = (b - 48) ∷ values rest
+
+-- A Turkish IBAN as Turkish banks issue it: "TR" and 24 digits. The ISO 7064 MOD 97-10 check
+-- moves the first four characters to the end, reads T as 29 and R as 27, and asks that the
+-- remainder of that number by 97 be 1. Here s's bytes 3 and 4, the check digits, are
+-- drop 2 (take 4 s), and the 22 digits after them are drop 4 s.
+abbrev pub tr_iban_ok : List ℕ → Bool
+tr_iban_ok s =
+  eqb (length s) 26 && eqb (get_or s 0 0) 84 && eqb (get_or s 1 0) 82
+    && all_digits (drop 4 s) && all_digits (drop 2 (take 4 s))
+    && eqb (horner 0 (values (drop 4 s) ++ [ 2, 9, 2, 7 ] ++ values (drop 2 (take 4 s))) % 97) 1
+
+-- What the code's helper gives: the remainder by 97 of the number that text's digits continue
+-- after start, or nothing if a byte of text isn't a digit.
+abbrev pub mod97_after : ℕ → List ℕ → Option ℕ
+mod97_after start text = cond (all_digits text) (Some (horner start (values text) % 97)) None

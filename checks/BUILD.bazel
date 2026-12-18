@@ -1,0 +1,14 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+# The validators, with their specs and proofs. Building this crate checks every proof.
+rattle_library(
+    name = "checks",
+    visibility = ["//visibility:public"],
+    deps = ["@rattle//library/std"],
+)
+
+rattle_test(
+    name = "checks_test",
+    size = "small",
+    crate = ":checks",
+)
