@@ -81,9 +81,12 @@ chain_all() {
 # my_crates: the crates of the compiler that are this shard's, SHARD_INDEX of SHARD_COUNT. Each
 # crate goes to the shard with the least source so far, largest first, so the shards end together.
 my_crates() {
-  local crate
+  local crate folder size
   for crate in $(crates compiler/cli/rattle); do
-    echo "$(cat $(find "$(dirname "$(root "$crate")")" -name '*.rt') | wc -c) $crate"
+    folder=$(dirname "$(root "$crate" | head -1)")
+    size=0
+    [ ! -d "$folder" ] || size=$(find "$folder" -name '*.rt' -exec cat {} + | wc -c)
+    echo "$size $crate"
   done | sort -k1,1nr -k2 | awk -v i="$SHARD_INDEX" -v n="$SHARD_COUNT" '
     { best = 0; for (s = 1; s < n; s++) if (load[s] < load[best]) best = s; load[best] += $1 + 1; if (best == i) print $2 }'
 }

@@ -1,6 +1,6 @@
 # The end of stage 1 and what follows, on many runners: the backend's run up to its code pieces,
-# the pieces in 16 shards, then the executable and stages 2 to 4 as a chain of parts. It takes
-# the merged names state and the translate shards of a fast-bootstrap run.
+# the pieces in 16 shards, the executable, then stages 2 to 4 (fast-stages.yml). It takes the
+# merged names state and the translate shards of a fast-bootstrap run.
 name: Fast bootstrap, end of stage 1
 
 on:
@@ -123,8 +123,6 @@ jobs:
     if: always() && needs.assemble.result == 'success' && needs.piece.result != 'cancelled'
     runs-on: ubuntu-24.04
     timeout-minutes: 358
-    outputs:
-      finished: ${{ steps.check.outputs.finished }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
@@ -150,18 +148,8 @@ jobs:
           zstd -d -c "$WORK/cargo/cargo.tar.zst" | tar -x
           for tarball in "$WORK"/in/*.tar.zst; do zstd -d -c "$tarball" | tar -x; done
           "$GITHUB_WORKSPACE/ci/merge-deltas.sh" . "$WORK"/deltas/*/delta.tar.zst
-      - name: The executable of stage 1, then stage 2 for as long as the job allows
-        run: |
-          cd "$WORK/rattle/rattle"
-          started=$(date +%s) status=0
-          timeout --kill-after=120 $((300 * 60)) "$GITHUB_WORKSPACE/ci/fast-step.sh" finish || status=$?
-          echo "stage 1 status $status after $(($(date +%s) - started))s"
-          [ "$status" = 0 ] || [ "$status" = 124 ] || exit "$status"
-          left=$((310 * 60 - ($(date +%s) - started)))
-          [ "$status" != 0 ] || "$GITHUB_WORKSPACE/ci/bootstrap-step.sh" "$WORK/rattle/rattle" "$left"
-      - id: check
-        if: always()
-        run: echo "finished=$([ -e "$WORK/rattle/rattle/build/rattle" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: The executable of stage 1
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-step.sh" finish
       - name: Pack
         if: always()
         run: |
@@ -177,44 +165,9 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  part2:
+  stages:
     needs: finish
-    if: needs.finish.outputs.finished != 'true'
-    uses: ./.github/workflows/bootstrap-part.yml
-    with: { part: 2, previous: 1 }
-
-  part3:
-    needs: part2
-    if: needs.part2.outputs.finished != 'true'
-    uses: ./.github/workflows/bootstrap-part.yml
-    with: { part: 3, previous: 2 }
-
-  part4:
-    needs: part3
-    if: needs.part3.outputs.finished != 'true'
-    uses: ./.github/workflows/bootstrap-part.yml
-    with: { part: 4, previous: 3 }
-
-  part5:
-    needs: part4
-    if: needs.part4.outputs.finished != 'true'
-    uses: ./.github/workflows/bootstrap-part.yml
-    with: { part: 5, previous: 4 }
-
-  part6:
-    needs: part5
-    if: needs.part5.outputs.finished != 'true'
-    uses: ./.github/workflows/bootstrap-part.yml
-    with: { part: 6, previous: 5 }
-
-  part7:
-    needs: part6
-    if: needs.part6.outputs.finished != 'true'
-    uses: ./.github/workflows/bootstrap-part.yml
-    with: { part: 7, previous: 6 }
-
-  part8:
-    needs: part7
-    if: needs.part7.outputs.finished != 'true'
-    uses: ./.github/workflows/bootstrap-part.yml
-    with: { part: 8, previous: 7 }
+    uses: ./.github/workflows/fast-stages.yml
+    with:
+      from_run: ${{ github.run_id }}
+      state: state-1
