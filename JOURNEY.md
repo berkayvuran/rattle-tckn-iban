@@ -77,3 +77,6 @@ Each entry is written when it happens: what ran, how long it took, and what brok
 - 21:07 UTC: stage 2's chain of interfaces, all 209 crates in dependency order with `make -j4`,
   took 10 minutes. Its critical path is a third of all the source, so four cores are as many as
   it can use. The objects, the slow part, now run as 16 shards balanced by source size.
+- 21:12 UTC: stage 2's objects took 1 to 3 minutes a shard, far less than feared. One shard failed
+  before it began: its runner timed out fetching Rattle's source from GitHub. `link2` builds that
+  shard's crates itself, as designed. The setup now retries the fetch.

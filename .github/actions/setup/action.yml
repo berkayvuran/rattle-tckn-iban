@@ -17,7 +17,10 @@ runs:
         sudo mkswap /mnt/swap-rattle > /dev/null && sudo swapon /mnt/swap-rattle
         sudo apt-get install -y -qq gawk zstd > /dev/null
         git init -q "$WORK/rattle" && cd "$WORK/rattle"
-        git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
+        for attempt in 1 2 3 4 5; do
+          git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT" && break
+          echo "fetch failed, try $attempt of 5"; sleep 20
+        done
         git checkout -q FETCH_HEAD
         date -u +%FT%TZ > "$WORK/started"
     - if: inputs.rust == 'true'
