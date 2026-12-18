@@ -32,3 +32,7 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   16 parsing shards, a merge with the names phase, 16 translation shards, and the rest. The
   backend's theorem is checked on a runner of its own in parallel. The one-machine chain
   (50360368333) keeps running as a fallback.
+- 18:48 UTC: AnTT built in 11 minutes on a free runner. First check of `lemmas/`: 12 of 13
+  declarations admitted on the first try. `iban-number` was refused: `++` is left-associative,
+  so `body ++ [ 2, 9, 2, 7 ] ++ check` is `(body ++ [ 2, 9, 2, 7 ]) ++ check`, and the proof had
+  assumed the other grouping. The fix splits it with the append lemma twice.

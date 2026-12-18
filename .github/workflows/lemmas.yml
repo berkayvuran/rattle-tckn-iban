@@ -1,4 +1,4 @@
-# Checks lemmas/ with AnTT alone. AnTT takes about half an hour to build here, so it is cached.
+# Checks lemmas/ with AnTT alone. AnTT takes about ten minutes to build here, so it is cached.
 name: AnTT lemmas
 
 on:
@@ -23,7 +23,7 @@ jobs:
           git checkout -q FETCH_HEAD
 
       - id: cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/antt-bin
           key: antt-${{ env.RATTLE_COMMIT }}
@@ -35,6 +35,12 @@ jobs:
           rustup toolchain install
           time cargo build --release -p antt
           mkdir -p ~/antt-bin && cp target/release/antt ~/antt-bin/
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/antt-bin
+          key: antt-${{ env.RATTLE_COMMIT }}
 
       - name: Check
         run: |

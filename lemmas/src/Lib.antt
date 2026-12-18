@@ -2,10 +2,10 @@
 -- Rattle compiler is still being built. The definitions are the crate's specs, with the same
 -- names imported from where Rattle's prelude takes them.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌
 from native.Bool use eqb, leb
-from native.List use drop, get_or, length, take
-from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from native.List use get_or, length
+from std.Bool use Bool, cond, false, true, ◌&&◌
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
@@ -73,6 +73,7 @@ iban-number body check =
   let h : ℕ = horner 0 body in
   let e : (((h * 10 + 2) * 10 + 9) * 10 + 2) * 10 + 7 ≡ h * 10000 + 2927 = omega in
   let joined : horner 0 (body ++ [ 2, 9, 2, 7 ] ++ check) ≡ horner (h * 10000 + 2927) check =
-        horner-append 0 body ([ 2, 9, 2, 7 ] ++ check) ∙ ap (λ x. horner x check) e in
+        horner-append 0 (body ++ [ 2, 9, 2, 7 ]) check
+          ∙ ap (λ x. horner x check) (horner-append 0 body [ 2, 9, 2, 7 ] ∙ e) in
   horner-cong (((h % 97) * 10000 + 2927) % 97) (h * 10000 + 2927) check omega
     ∙ ap (λ n. n % 97) (sym joined)

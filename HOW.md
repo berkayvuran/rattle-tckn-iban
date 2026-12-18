@@ -53,8 +53,8 @@ The one-machine chain keeps running beside it, in case the sharded run fails.
 
 The proofs need lemmas about the specs, such as "reading digits one at a time and keeping the
 remainder by 97 gives the remainder of the whole number". Those are plain AnTT and need no Rattle
-compiler, so [`lemmas/`](lemmas) holds them, and a third workflow builds AnTT alone (about half
-an hour) and checks them while the compiler is still being built.
+compiler, so [`lemmas/`](lemmas) holds them, and a third workflow builds AnTT alone (about ten
+minutes) and checks them while the compiler is still being built.
 
 ### 4. Specs written to be read
 
