@@ -80,3 +80,8 @@ Each entry is written when it happens: what ran, how long it took, and what brok
 - 21:12 UTC: stage 2's objects took 1 to 3 minutes a shard, far less than feared. One shard failed
   before it began: its runner timed out fetching Rattle's source from GitHub. `link2` builds that
   shard's crates itself, as designed. The setup now retries the fetch.
+- 21:26 UTC: **stage 2 is done**: `build/stage2/rattle`, sha256 `3afba12b…`. `link2` took 12
+  minutes, 11 of them for Cargo to build the part of the compiler that is AnTT. That part checks
+  the proofs, and Cargo builds it with full optimization in every stage, so proofs check about as
+  fast with this compiler as with a later one. The proof run (50391730041) started with it at
+  once, while stage 3 builds beside it.
