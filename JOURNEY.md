@@ -40,3 +40,11 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   what an earlier run of it wrote. If it took longer than one job, the one-machine chain would
   start it over in every job and never finish. The patch now lets it keep its work
   (`KEEP_ASSEMBLY`), and its code pieces run in 16 shards too (`fast-finish.yml`).
+- 19:01 UTC: second lemma check: all 13 declarations admitted, none rejected. Three more lemmas,
+  in the forms that the arithmetic tactics read, are in the next check.
+- 19:02 UTC: s0 done in 14 minutes (AnTT's release build with LTO took 12 min 49 s). Stage 1 has
+  509 parsing batches. The theorem job and all 16 parsing shards started at once.
+- 19:03 UTC: the end of stage 1 (`fast-finish.yml`, run 50367095019) now waits for the translate
+  shards by itself, so the pipeline needs no one to start its next part. The one-machine chain
+  was cancelled to free its runner: the fast pipeline is past the point where it could fail by
+  design, and the chain could not have finished in useful time.
