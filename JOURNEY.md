@@ -103,6 +103,6 @@ Each entry is written when it happens: what ran, how long it took, and what brok
 - 22:03 UTC: all seven broken copies refused, each on its own runner, each for the right reason.
   The C-style subtraction left the open goal `even ≤ odd * 7`; the other three TCKN copies and
   the three IBAN copies could not prove `result ≡ spec`.
-- 22:10 UTC: from the empty repository to here, 3 h 33 min of wall time and about 15
+- 22:06 UTC: from the empty repository to here, 3 h 33 min of wall time and about 15
   runner-hours, at no cost. Stages 3 and 4 still build, and later workflows will use them; the
   verdict above doesn't depend on them.
