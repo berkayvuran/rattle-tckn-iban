@@ -5,26 +5,61 @@ Validators for the Turkish national ID number (TC Kimlik No) and for Turkish IBA
 published on 2026-12-17. The goal: machine-checked proofs that each validator returns exactly
 what its published rule says, for every possible input.
 
-This is a live experiment. Claude (Anthropic's model) writes the code, the specs and the proofs,
-and builds Rattle's compiler from source on free GitHub runners, without a Linux machine of our
-own and without paying for compute. Every attempt is logged with its time in
-[`JOURNEY.md`](JOURNEY.md), and [`HOW.md`](HOW.md) explains the strategy.
+Claude (Anthropic's model) wrote the code, the specs and the proofs, and built Rattle's compiler
+from source on free GitHub runners, without a Linux machine and without paying for compute.
+Every attempt is logged with its time in [`JOURNEY.md`](JOURNEY.md), and [`HOW.md`](HOW.md)
+explains the strategy.
 
-## Status
+## Result
 
-**In progress. No proof has been checked by the Rattle compiler yet.**
+**Both validators are proved: the full `bazel build` of both crates passes, and it fails unless
+every proof checks** ([run 50396792407](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50396792407),
+2026-12-18 21:59 UTC). It printed no axioms, so the proofs assume none.
 
 - [x] The rules, written as specs in AnTT: [`checks/specs/Lib.antt`](checks/specs/Lib.antt)
 - [x] The code and its contracts: [`checks/src/lib.rt`](checks/src/lib.rt)
-- [x] The lemmas that the proofs rest on, checked with AnTT alone: 16 of 16 admitted
-      ([`lemmas/`](lemmas); one needed a second try)
-- [ ] Rattle's compiler, bootstrapped on free runners: running, with its slowest phases split
-      across 16 machines at once
-- [ ] The full proof check: `bazel build` of both crates, which fails unless every proof checks
-- [ ] Seven deliberately broken copies of the code, each of which must fail to build
-- [ ] The tests and the command line tool
+- [x] The lemmas that the proofs rest on, 17 of them, first checked with AnTT alone before the
+      compiler existed ([`lemmas/`](lemmas)); one needed a second try
+- [x] Rattle's compiler, bootstrapped from source on free runners: stage 1 in 2 h 7 min and
+      stage 2 in 32 min, with the slowest phases split across 16 machines at once
+- [x] The full proof check. The first build with a compiler left two goals open, both in the
+      helper `digit`; one lemma and two short answers closed them, and the second build passed
+- [x] Seven deliberately broken copies of the code, each refused by the build for the right
+      reason (below)
+- [x] The tests (`bazel test //tr/checks:checks_test`) and the command line tool
 
-This page will say what was proved, and what was not, once a full build has passed.
+From an empty repository to a passing build took 3 hours 33 minutes of wall time, about 15
+runner-hours on up to 19 free runners at once, and no money.
+
+The proofs were checked by the compiler of the bootstrap's stage 2 (`build/stage2/rattle`,
+sha256 `3afba12b…`), which is the whole compiler, built by stage 1. Proof checking runs in the
+part of it that is AnTT, which Cargo builds with full optimization in every stage, so a later
+stage checks the same proofs, only faster.
+
+### The broken copies
+
+[`ci/mutants.sh`](ci/mutants.sh) changes one line at a time and runs the build again. A build
+that passed would mean the contract says too little. All seven were refused:
+
+| Broken copy | What the build said |
+|---|---|
+| `(odd * 7 - even) % 10`, as C, Java or JavaScript code would do it | `tckn_is_valid` has an open goal `even ≤ odd * 7`: the subtraction may go below zero |
+| `even * 8` for `even * 9` | `tckn_is_valid` can't prove `result ≡ specs.tckn_ok id` |
+| no check that the first digit isn't 0 | the same |
+| the last digit compared with d₁₀ | the same |
+| `2729` for `2927`, so T and R swapped | `tr_iban_is_valid` can't prove `result ≡ specs.tr_iban_ok iban` |
+| `remainder == 0` for `remainder == 1` | the same |
+| one check digit, `&iban[2..3]` | the same |
+
+### The tool
+
+```
+$ bazel run //tr/validate -- 19090909018 10000000147 TR391234501234567890123456 TR391234501234567890123465
+19090909018: valid TC Kimlik No
+10000000147: neither
+TR391234501234567890123456: valid Turkish IBAN
+TR391234501234567890123465: neither
+```
 
 ## What the validators promise
 
@@ -75,14 +110,28 @@ The short version, from [`HOW.md`](HOW.md):
 5. **Checking the checks.** Seven copies of the code are broken on purpose, in seven different
    ways, and each must fail to build.
 
-## What a proof here will and won't mean
+## What the proofs mean, and what they don't
 
+- For every input, `tckn_is_valid` returns exactly `specs.tckn_ok` of it and `tr_iban_is_valid`
+  exactly `specs.tr_iban_ok`, and neither can panic or loop. So the question left for a reader
+  is whether the specs in [`checks/specs/Lib.antt`](checks/specs/Lib.antt) state the rules
+  right. They are about 60 lines, written to be read.
 - Rattle is a research preview. It is not security audited, and its authors say not to use it
   for production. The same goes for this code.
 - Rattle trusts its front end, which turns source into MIR, and its proofs end at a model of x86
-  and Linux. See Rattle's [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
-- The contracts cover the two validator functions. The command line tool in
-  [`validate/`](validate) is only proved safe: what it prints is not part of any contract.
+  and Linux. The compiler that checked the proofs is not verified either, as Rattle's README
+  says of every `rattle` executable. See Rattle's
+  [threat model](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
+- The command line tool in [`validate/`](validate) is only proved safe: what it prints is not
+  part of any contract.
+
+## Check it yourself
+
+On a fork, run the workflow **Fast bootstrap** (`fast-bootstrap.yml`), which builds the compiler
+in about three hours on free runners, then **Prove** (`prove.yml`), which builds both crates,
+runs the tests and the tool, and tries the seven broken copies. With your own x86-64 Linux
+machine, build Rattle's compiler as its README says, copy `checks/` and `validate/` into
+`rattle/tr/`, and run `bazel build //tr/checks //tr/validate` there.
 
 ## Layout
 

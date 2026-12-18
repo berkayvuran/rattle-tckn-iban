@@ -94,3 +94,41 @@ numbers computed from the rules for this purpose, not anyone's real number.
 Only a full `bazel build` that exits with 0 counts as proof. `rattle build --unproved` and the
 `.dev` targets give no verdict. The README says what was proved and what was not, and nothing
 is called proved before that build has passed.
+
+## What happened
+
+All times are UTC, on 2026-12-18. [`JOURNEY.md`](JOURNEY.md) has every step.
+
+| When | What |
+|---|---|
+| 18:26 | Empty repository; the one-machine bootstrap chain starts |
+| 18:48 | AnTT builds in 11 minutes; 12 of 13 lemmas pass on the first check |
+| 19:02 | The sharded bootstrap's first job is done (14 min); 16 parsing shards start |
+| 19:04 | Parsing done: 509 batches in under 2 minutes on 16 runners |
+| 19:38 | The names phase, one crate at a time, took 33 minutes |
+| 19:49 | 2,679 translation batches done in 11 minutes on 16 runners |
+| 20:54 | Stage 1 done: the backend's survey (27 min), 418 code pieces on 16 runners, the executable |
+| 21:26 | Stage 2 done: the whole compiler, built by stage 1 |
+| 21:55 | First proof build: Rattle's logic and library check (27 min, once); two goals open in `digit` |
+| 21:59 | Second proof build passes, with no axioms; the tests pass |
+| 22:03 | All seven broken copies refused, each for the right reason |
+
+What made it fast:
+
+- **Shards that merge.** Stage 1's steps skip work whose output exists, and AnTT's cache carried
+  over between machines: after merging 16 shards, re-checking all 509 parsed modules took a
+  minute.
+- **Proving before the compiler was final.** The part of the compiler that checks proofs is AnTT,
+  which Cargo builds with full optimization in every stage, so the stage 2 compiler checked the
+  proofs while stages 3 and 4 were still building.
+- **Lemmas first.** The 17 lemmas about the specs were checked with AnTT alone while the
+  compiler built, so when the compiler arrived only the code's own goals were left. The default
+  tactic proved all but two of those.
+
+What went wrong:
+
+- One runner timed out fetching Rattle's source from GitHub. The setup now retries.
+- That failed shard made GitHub skip stage 3, since by default a job is skipped once any job
+  before it has failed, even when a later job has redone its work. Every job now says when it
+  runs.
+- `/mnt/bazel` needed `sudo`, which cost one proof run of two seconds.

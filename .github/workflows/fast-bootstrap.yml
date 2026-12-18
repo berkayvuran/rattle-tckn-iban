@@ -159,6 +159,7 @@ jobs:
 
   translate:
     needs: names
+    if: always() && needs.names.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     strategy:

@@ -178,6 +178,7 @@ jobs:
 
   stages:
     needs: finish
+    if: always() && needs.finish.result == 'success'
     uses: ./.github/workflows/fast-stages.yml
     with:
       from_run: ${{ github.run_id }}

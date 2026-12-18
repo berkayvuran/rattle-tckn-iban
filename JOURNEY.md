@@ -97,3 +97,12 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   although `link2` had redone its work. `fast-stage34.yml` starts stages 3 and 4 from stage 2's
   build folder, with every job saying when it runs (run 50397028342). About 30 minutes lost, on
   a path that the proofs no longer wait for.
+- 21:59 UTC: **the second proof run passes** (run 50396792407): `bazel build //tr/checks
+  //tr/validate` exits with 0 in 55 seconds with the library's proofs cached, and prints no
+  axioms. `checks_test` passes, and the tool says 19090909018 is a valid TC Kimlik No.
+- 22:03 UTC: all seven broken copies refused, each on its own runner, each for the right reason.
+  The C-style subtraction left the open goal `even ≤ odd * 7`; the other three TCKN copies and
+  the three IBAN copies could not prove `result ≡ spec`.
+- 22:10 UTC: from the empty repository to here, 3 h 33 min of wall time and about 15
+  runner-hours, at no cost. Stages 3 and 4 still build, and later workflows will use them; the
+  verdict above doesn't depend on them.
