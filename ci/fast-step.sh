@@ -7,7 +7,9 @@
 #   parse      one shard of the parsing phase
 #   names      the names phase, once the parse shards are merged
 #   translate  one shard of the MIR phase
-#   finish     the rest of stage 1, once the translate shards are merged
+#   assemble   the backend's run up to its code pieces, once the translate shards are merged
+#   piece      one shard of the code pieces
+#   finish     the rest of stage 1, once the piece shards are merged (or all of what is left)
 set -euo pipefail
 
 here=$(dirname "$(realpath "$0")")
@@ -17,6 +19,8 @@ export ANTT_CACHE_DIR=$PWD/build/stage1/antt-cache
 # The theorem job checks the backend's theorem, unless it failed: then `finish` checks it, as
 # stage 1 would on one machine.
 [ -n "${CHECK_THEOREM:-}" ] || export SKIP_THEOREM=1
+# The backend's run keeps what an earlier run of it wrote, as the rest of stage 1 does.
+export KEEP_ASSEMBLY=1
 mkdir -p build/stage1 build/done
 
 case $1 in
@@ -35,6 +39,15 @@ case $1 in
     ;;
   parse | translate)
     export SHARD_FN=$1
+    compile_with_antt build/stage1/bootstrap
+    ;;
+  assemble)
+    export SKIP_COMPILED=1 STOP_BEFORE=piece
+    compile_with_antt build/stage1/bootstrap
+    [ -e build/stage1/bootstrap.work/STOP ] || { echo "assemble did not reach the code pieces" >&2; exit 1; }
+    ;;
+  piece)
+    export SKIP_COMPILED=1 SHARD_FN=piece
     compile_with_antt build/stage1/bootstrap
     ;;
   names)

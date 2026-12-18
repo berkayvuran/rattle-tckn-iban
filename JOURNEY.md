@@ -36,3 +36,7 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   declarations admitted on the first try. `iban-number` was refused: `++` is left-associative,
   so `body ++ [ 2, 9, 2, 7 ] ++ check` is `(body ++ [ 2, 9, 2, 7 ]) ++ check`, and the proof had
   assumed the other grouping. The fix splits it with the append lemma twice.
+- 18:55 UTC: found that `bootstrap/assemble.sh`, the backend's run at the end of stage 1, deletes
+  what an earlier run of it wrote. If it took longer than one job, the one-machine chain would
+  start it over in every job and never finish. The patch now lets it keep its work
+  (`KEEP_ASSEMBLY`), and its code pieces run in 16 shards too (`fast-finish.yml`).
