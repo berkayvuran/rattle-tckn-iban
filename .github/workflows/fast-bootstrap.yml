@@ -1,0 +1,304 @@
+# Builds the Rattle compiler from source on free GitHub runners, with stage 1's two longest
+# phases cut into 16 shards each. See ci/fast-step.sh. Stages 2 to 4 then go on as a chain of
+# parts (bootstrap-part.yml), as in bootstrap.yml.
+name: Fast bootstrap
+
+on: workflow_dispatch
+
+env:
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  WORK: /mnt/w
+
+jobs:
+  s0:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          rust: "true"
+      - name: AnTT, the generated sources, and stage 1's list of work
+        run: cd "$WORK/rattle/rattle" && "$GITHUB_WORKSPACE/ci/fast-step.sh" s0
+      - name: Pack
+        run: |
+          cd "$WORK/rattle/rattle"
+          mkdir -p "$WORK/s0" "$WORK/cargo"
+          tar -c --exclude=build/cargo build | zstd -T0 -3 > "$WORK/s0/build.tar.zst"
+          tar -c build/cargo/release/antt | zstd -T0 -3 > "$WORK/s0/antt.tar.zst"
+          tar -c build/cargo | zstd -T0 -3 > "$WORK/cargo/cargo.tar.zst"
+          ls -la "$WORK/s0" "$WORK/cargo"; ls build/stage1/bootstrap.work | head; ls build/stage1/bootstrap.work/Syntax*.list | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s0
+          path: ${{ env.WORK }}/s0
+          compression-level: 0
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cargo
+          path: ${{ env.WORK }}/cargo
+          compression-level: 0
+          retention-days: 7
+
+  theorem:
+    needs: s0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: s0
+          path: ${{ env.WORK }}/in
+      - name: Unpack
+        run: |
+          cd "$WORK/rattle/rattle"
+          for tarball in "$WORK"/in/*.tar.zst; do zstd -d -c "$tarball" | tar -x; done
+          touch "$WORK/marker"
+      - name: The backend's theorem
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-step.sh" theorem
+      - name: Pack what it wrote
+        run: |
+          cd "$WORK/rattle/rattle"
+          find build -newer "$WORK/marker" -type f -print0 | tar --null -T - -c | zstd -T0 -3 > "$WORK/delta.tar.zst"
+          ls -la "$WORK/delta.tar.zst"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: delta-theorem
+          path: ${{ env.WORK }}/delta.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+  parse:
+    needs: s0
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: s0
+          path: ${{ env.WORK }}/in
+      - name: Unpack
+        run: |
+          cd "$WORK/rattle/rattle"
+          for tarball in "$WORK"/in/*.tar.zst; do zstd -d -c "$tarball" | tar -x; done
+          touch "$WORK/marker"
+      - name: Shard ${{ matrix.shard }} of 16
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: 16
+        run: |
+          cd "$WORK/rattle/rattle"
+          status=0
+          timeout --kill-after=120 $((320 * 60)) "$GITHUB_WORKSPACE/ci/fast-step.sh" parse || status=$?
+          echo "status $status"; [ "$status" = 0 ] || [ "$status" = 124 ] || exit "$status"
+      - name: Pack what this shard wrote
+        if: always()
+        run: |
+          cd "$WORK/rattle/rattle"
+          find build -newer "$WORK/marker" -type f ! -name STOP ! -name calls ! -name again ! -name 'calls.*' -print0 |
+            tar --null -T - -c | zstd -T0 -3 > "$WORK/delta.tar.zst"
+          ls -la "$WORK/delta.tar.zst"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delta-parse-${{ matrix.shard }}
+          path: ${{ env.WORK }}/delta.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+  names:
+    needs: [s0, parse]
+    if: always() && needs.s0.result == 'success' && needs.parse.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: s0
+          path: ${{ env.WORK }}/in
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: delta-parse-*
+          path: ${{ env.WORK }}/deltas
+      - name: Unpack and merge the shards
+        run: |
+          cd "$WORK/rattle/rattle"
+          for tarball in "$WORK"/in/*.tar.zst; do zstd -d -c "$tarball" | tar -x; done
+          "$GITHUB_WORKSPACE/ci/merge-deltas.sh" . "$WORK"/deltas/*/delta.tar.zst
+      - name: The names phase
+        run: cd "$WORK/rattle/rattle" && time "$GITHUB_WORKSPACE/ci/fast-step.sh" names
+      - name: Pack
+        run: |
+          cd "$WORK/rattle/rattle"
+          mkdir -p "$WORK/names"
+          rm -f build/stage1/bootstrap.work/STOP
+          tar -c --exclude=build/cargo build | zstd -T0 -3 > "$WORK/names/build.tar.zst"
+          tar -c build/cargo/release/antt | zstd -T0 -3 > "$WORK/names/antt.tar.zst"
+          ls -la "$WORK/names"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: names
+          path: ${{ env.WORK }}/names
+          compression-level: 0
+          retention-days: 7
+
+  translate:
+    needs: names
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v4
+        with:
+          name: names
+          path: ${{ env.WORK }}/in
+      - name: Unpack
+        run: |
+          cd "$WORK/rattle/rattle"
+          for tarball in "$WORK"/in/*.tar.zst; do zstd -d -c "$tarball" | tar -x; done
+          touch "$WORK/marker"
+      - name: Shard ${{ matrix.shard }} of 16
+        env:
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: 16
+        run: |
+          cd "$WORK/rattle/rattle"
+          status=0
+          timeout --kill-after=120 $((320 * 60)) "$GITHUB_WORKSPACE/ci/fast-step.sh" translate || status=$?
+          echo "status $status"; [ "$status" = 0 ] || [ "$status" = 124 ] || exit "$status"
+      - name: Pack what this shard wrote
+        if: always()
+        run: |
+          cd "$WORK/rattle/rattle"
+          find build -newer "$WORK/marker" -type f ! -name STOP ! -name calls ! -name again ! -name 'calls.*' -print0 |
+            tar --null -T - -c | zstd -T0 -3 > "$WORK/delta.tar.zst"
+          ls -la "$WORK/delta.tar.zst"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: delta-translate-${{ matrix.shard }}
+          path: ${{ env.WORK }}/delta.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+  finish:
+    needs: [names, translate, theorem]
+    if: always() && needs.names.result == 'success' && needs.translate.result != 'cancelled'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    outputs:
+      finished: ${{ steps.check.outputs.finished }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          rust: "true"
+      - uses: actions/download-artifact@v4
+        with:
+          name: names
+          path: ${{ env.WORK }}/in
+      - uses: actions/download-artifact@v4
+        with:
+          name: cargo
+          path: ${{ env.WORK }}/cargo
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: delta-translate-*
+          path: ${{ env.WORK }}/deltas
+      - uses: actions/download-artifact@v4
+        if: needs.theorem.result == 'success'
+        with:
+          name: delta-theorem
+          path: ${{ env.WORK }}/deltas/delta-theorem
+      - name: Unpack and merge the shards
+        run: |
+          cd "$WORK/rattle/rattle"
+          zstd -d -c "$WORK/cargo/cargo.tar.zst" | tar -x
+          for tarball in "$WORK"/in/*.tar.zst; do zstd -d -c "$tarball" | tar -x; done
+          "$GITHUB_WORKSPACE/ci/merge-deltas.sh" . "$WORK"/deltas/*/delta.tar.zst
+      - name: The rest of stage 1, then stage 2 for as long as the job allows
+        env:
+          CHECK_THEOREM: ${{ needs.theorem.result != 'success' && '1' || '' }}
+        run: |
+          cd "$WORK/rattle/rattle"
+          started=$(date +%s) status=0
+          timeout --kill-after=120 $((300 * 60)) "$GITHUB_WORKSPACE/ci/fast-step.sh" finish || status=$?
+          echo "stage 1 status $status after $(($(date +%s) - started))s"
+          [ "$status" = 0 ] || [ "$status" = 124 ] || exit "$status"
+          left=$((310 * 60 - ($(date +%s) - started)))
+          [ "$status" != 0 ] || "$GITHUB_WORKSPACE/ci/bootstrap-step.sh" "$WORK/rattle/rattle" "$left"
+      - id: check
+        if: always()
+        run: echo "finished=$([ -e "$WORK/rattle/rattle/build/rattle" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - name: Pack
+        if: always()
+        run: |
+          cd "$WORK/rattle/rattle"
+          cat build/done/timeline.txt 2> /dev/null || true
+          tar -c build | zstd -T0 -3 > "$WORK/build.tar.zst"
+          ls -la "$WORK/build.tar.zst"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: state-1
+          path: ${{ env.WORK }}/build.tar.zst
+          compression-level: 0
+          retention-days: 7
+
+  part2:
+    needs: finish
+    if: needs.finish.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 2, previous: 1 }
+
+  part3:
+    needs: part2
+    if: needs.part2.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 3, previous: 2 }
+
+  part4:
+    needs: part3
+    if: needs.part3.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 4, previous: 3 }
+
+  part5:
+    needs: part4
+    if: needs.part4.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 5, previous: 4 }
+
+  part6:
+    needs: part5
+    if: needs.part5.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 6, previous: 5 }
+
+  part7:
+    needs: part6
+    if: needs.part6.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 7, previous: 6 }
+
+  part8:
+    needs: part7
+    if: needs.part7.outputs.finished != 'true'
+    uses: ./.github/workflows/bootstrap-part.yml
+    with: { part: 8, previous: 7 }

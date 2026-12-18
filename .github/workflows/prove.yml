@@ -9,7 +9,7 @@ on:
         description: The run of bootstrap.yml whose compiler to use (default, the last that finished)
         required: false
   push:
-    paths: ["checks/**", "validate/**", ".github/workflows/prove.yml"]
+    paths: ["checks/**", "validate/**", "ci/mutants.sh", ".github/workflows/prove.yml"]
 
 permissions:
   contents: read
@@ -86,6 +86,10 @@ jobs:
           cd "$WORK/rattle/rattle"
           bazel --output_user_root=/mnt/bazel run --disk_cache=/mnt/bazel-disk //tr/validate -- \
             19090909018 10000000147 TR391234501234567890123456 TR391234501234567890123465 || true
+
+      - name: Broken on purpose
+        if: steps.compiler.outputs.ready == 'true'
+        run: ci/mutants.sh "$WORK/rattle/rattle"
 
       - uses: actions/upload-artifact@v4
         if: always() && steps.compiler.outputs.ready == 'true'

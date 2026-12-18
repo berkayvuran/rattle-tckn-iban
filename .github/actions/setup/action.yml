@@ -1,0 +1,29 @@
+# Prepares a free runner for the bootstrap: room, swap, tools, and Rattle's source at the pinned
+# commit in $WORK/rattle. With rust: true it also installs the toolchain that AnTT pins.
+name: Set up a bootstrap runner
+description: Room, swap, tools and Rattle's source
+inputs:
+  rust:
+    description: Whether to install the Rust toolchain
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        echo "cores: $(nproc), avx2: $(grep -c avx2 /proc/cpuinfo)"; free -g; df -h / /mnt
+        sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+        sudo fallocate -l 20G /mnt/swap-rattle && sudo chmod 600 /mnt/swap-rattle
+        sudo mkswap /mnt/swap-rattle > /dev/null && sudo swapon /mnt/swap-rattle
+        sudo apt-get install -y -qq gawk zstd > /dev/null
+        git init -q "$WORK/rattle" && cd "$WORK/rattle"
+        git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
+        git checkout -q FETCH_HEAD
+        date -u +%FT%TZ > "$WORK/started"
+    - if: inputs.rust == 'true'
+      shell: bash
+      run: |
+        cd "$WORK/rattle/antt"
+        rustup toolchain install
+        rustup target add x86_64-unknown-linux-musl
+        cargo fetch --locked
