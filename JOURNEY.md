@@ -74,3 +74,6 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   2 h 7 min of wall time from the first job, where one runner would have needed many hours.
   Stage 2's chain of interfaces started at once. The first run's backup `finish` job was
   cancelled, since the sharded path got there first.
+- 21:07 UTC: stage 2's chain of interfaces, all 209 crates in dependency order with `make -j4`,
+  took 10 minutes. Its critical path is a third of all the source, so four cores are as many as
+  it can use. The objects, the slow part, now run as 16 shards balanced by source size.
