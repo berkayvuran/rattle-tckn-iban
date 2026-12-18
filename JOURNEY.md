@@ -92,3 +92,8 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   both loops and the tests, the default tactic proved with the lemmas from `lemmas/`. The
   missing link was that a slice's element (`get_elem? text k ≡ Some v`) is the `get_or` that the
   lemma speaks of. One more lemma, `digit-at-bounds`, and two written answers.
+- 21:58 UTC: found that stage 3 had never started. GitHub skips a job by default once any job
+  before it in the chain has failed, and the stage 2 shard that couldn't fetch its source counted,
+  although `link2` had redone its work. `fast-stage34.yml` starts stages 3 and 4 from stage 2's
+  build folder, with every job saying when it runs (run 50397028342). About 30 minutes lost, on
+  a path that the proofs no longer wait for.
