@@ -57,8 +57,8 @@ fn digits_only(text: &[u8]) -> bool
 
 /// The value of the digit at index `k`.
 fn digit(text: &[u8], k: usize) -> u32
-    requires { k < length text.now }
-    requires { specs.all_digits text.now ≡ true }
+    requires fits { k < length text.now }
+    requires digits { specs.all_digits text.now ≡ true }
     ensures value { result ≡ specs.digit_at text.now (k + 1) }
     ensures small { result < 10 }
 {

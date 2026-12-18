@@ -4,7 +4,7 @@
 
 from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from native.Bool use eqb, leb
-from native.List use get_or, length
+from native.List use get_elem?, get_elem?-eq-get_or, get_or, length
 from std.Bool use Bool, cond, false, true, ◌&&◌
 from std.List use List, [], ◌++◌, ◌∷◌
 from std.Option use Option, none, some
@@ -90,3 +90,9 @@ mod97_after-some start r text h = grind
 pub mod97_after-none : (start : ℕ) (text : List ℕ) → mod97_after start text ≡ none
     → all_digits text ≡ false
 mod97_after-none start text h = grind
+
+pub digit-at-bounds : (text : List ℕ) (k v : ℕ) → all_digits text ≡ true → k < length text
+    → get_elem? text k ≡ some v → (48 ≤ v) × (v ≤ 57)
+digit-at-bounds text k v h lt found =
+  let same : some v ≡ some (get_or text k 0) = sym found ∙ get_elem?-eq-get_or text 0 lt in
+  grind (same, all_digits-bounds text k h lt)

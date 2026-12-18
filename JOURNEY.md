@@ -85,3 +85,10 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   the proofs, and Cargo builds it with full optimization in every stage, so proofs check about as
   fast with this compiler as with a later one. The proof run (50391730041) started with it at
   once, while stage 3 builds beside it.
+- 21:55 UTC: **first proof run with a real compiler** (stage 2's), run 50391973390. Checking
+  Rattle's own logic and standard library took 27 minutes, once; Bazel's cache keeps them. In
+  our crate, one function had goals left: `digit`, whose `text[k] - b'0'` needs `48 ≤ text[k]`,
+  and whose result must be below 10. Everything else, `tckn_is_valid`, `tr_iban_is_valid`,
+  both loops and the tests, the default tactic proved with the lemmas from `lemmas/`. The
+  missing link was that a slice's element (`get_elem? text k ≡ Some v`) is the `get_or` that the
+  lemma speaks of. One more lemma, `digit-at-bounds`, and two written answers.

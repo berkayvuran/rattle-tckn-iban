@@ -7,7 +7,8 @@ from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, drop, eqb, false, leb, length, not, take, true, ℕ,
     ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
-from native.List use get_or
+from Rattle.checks.crate.needs use digit-overflow_sub-result-goal, digit-returns-clause-small-goal
+from native.List use get_elem?, get_elem?-eq-get_or, get_or
 from std.Path use ap, refl, sym, ◌∙◌
 
 -- ---- Lemmas about the specs, by induction. They were first checked with AnTT alone, in lemmas/.
@@ -66,8 +67,28 @@ pub mod97_after-none : (start : ℕ) (text : List ℕ) → mod97_after start tex
     → all_digits text ≡ false
 mod97_after-none start text h = grind
 
+-- What `text[k]` reads is the spec's `get_or text k 0`, so it is a digit's byte.
+pub digit-at-bounds : (text : List ℕ) (k v : ℕ) → all_digits text ≡ true → k < length text
+    → get_elem? text k ≡ Some v → (48 ≤ v) × (v ≤ 57)
+digit-at-bounds text k v h lt found =
+  let same : Some v ≡ Some (get_or text k 0) = sym found ∙ get_elem?-eq-get_or text 0 lt in
+  grind (same, all_digits-bounds text k h lt)
+
+-- ---- Answers that the default tactic leaves
+
+pub digit-overflow_sub-result {𝓁} : digit-overflow_sub-result-goal {𝓁}
+digit-overflow_sub-result known =
+  (digit-at-bounds known.args.text.now known.args.k known.element-text.value
+    known.requires.digits known.requires.fits known.element-text.is).0
+
+pub digit-returns-clause-small {𝓁} : digit-returns-clause-small-goal {𝓁}
+digit-returns-clause-small known =
+  let bounds = digit-at-bounds known.args.text.now known.args.k known.element-text.value
+        known.requires.digits known.requires.fits known.element-text.is in
+  omega (bounds.1)
+
 -- ---- The default tactic, which tries each goal that isn't answered below
 
 pub ruleset default_tactic =
-  (with_elements, all_digits-at, all_digits-bounds, mod97_after-digit, mod97_after-other, mod97_after-end,
+  (with_elements, all_digits-at, all_digits-bounds, digit-at-bounds, mod97_after-digit, mod97_after-other, mod97_after-end,
    mod97_after-some, mod97_after-none, tenth-digit, iban-number)
