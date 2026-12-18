@@ -2,7 +2,7 @@
 -- Rattle compiler is still being built. The definitions are the crate's specs, with the same
 -- names imported from where Rattle's prelude takes them.
 
-from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from native.Bool use eqb, leb
 from native.List use get_or, length
 from std.Bool use Bool, cond, false, true, ◌&&◌
@@ -77,3 +77,16 @@ iban-number body check =
           ∙ ap (λ x. horner x check) (horner-append 0 body [ 2, 9, 2, 7 ] ∙ e) in
   horner-cong (((h % 97) * 10000 + 2927) % 97) (h * 10000 + 2927) check omega
     ∙ ap (λ n. n % 97) (sym joined)
+
+-- The same facts in the forms that arithmetic tactics read.
+pub all_digits-bounds : (text : List ℕ) (k : ℕ) → all_digits text ≡ true → k < length text
+    → (48 ≤ get_or text k 0) × (get_or text k 0 ≤ 57)
+all_digits-bounds text k h lt = grind (all_digits-at text k h lt)
+
+pub mod97_after-some : (start r : ℕ) (text : List ℕ) → mod97_after start text ≡ some r
+    → (all_digits text ≡ true) × (r ≡ horner start (values text) % 97)
+mod97_after-some start r text h = grind
+
+pub mod97_after-none : (start : ℕ) (text : List ℕ) → mod97_after start text ≡ none
+    → all_digits text ≡ false
+mod97_after-none start text h = grind

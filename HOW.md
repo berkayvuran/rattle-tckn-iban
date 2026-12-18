@@ -43,11 +43,21 @@ So the two big phases are cut into 16 shards that run on 16 runners at once
 ([`fast-bootstrap.yml`](.github/workflows/fast-bootstrap.yml)). Each shard runs its share of the
 calls and uploads the files it wrote. A merge job unpacks them all, and Rattle's script then goes
 on as if one machine had done the work, since every call it would repeat finds its output there.
-The change to Rattle's scripts is three small edits that do nothing unless a variable is set
+The change to Rattle's scripts is a few small edits that do nothing unless a variable is set
 ([`ci/patch-stage0.py`](ci/patch-stage0.py)). The backend's theorem, which stage 1 checks first,
-is checked on a runner of its own at the same time.
+is checked on a runner of its own at the same time. The end of stage 1, where the backend turns
+the program into machine code piece by piece, is cut into 16 shards the same way
+([`fast-finish.yml`](.github/workflows/fast-finish.yml)).
 
-The one-machine chain keeps running beside it, in case the sharded run fails.
+Stages 2 to 4 then rebuild the whole compiler (209 crates, 34 MB of source) three times, each
+time with the compiler of the stage before. Rattle's script builds each crate's interface in one
+long line, but a crate only needs its own dependencies' interfaces, so `make -j` runs them in
+dependency order on all cores. The slow part, each crate's machine code, is cut into 16 shards
+balanced by source size ([`fast-stages.yml`](.github/workflows/fast-stages.yml),
+[`ci/fast-stage.sh`](ci/fast-stage.sh)). A dry run on a free runner checks the scripts before a
+real stage reaches them ([`dry-run.yml`](.github/workflows/dry-run.yml)).
+
+The one-machine chain keeps running beside all this, in case the sharded run fails.
 
 ### 3. Don't wait for the compiler
 
