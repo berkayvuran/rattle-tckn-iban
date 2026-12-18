@@ -66,3 +66,5 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   one-machine `finish` job keeps going as a backup.
 - 20:18 UTC: `assemble` took 27 minutes: 34 rounds of the backend's survey, one after another,
   then 418 code pieces to compute, which 16 shards now share.
+- 20:50 UTC: the 16 code-piece shards took 20 to 32 minutes each. `finish`, which checks the
+  backend's theorem for these pieces and assembles the stage 1 executable, started at 20:49.
