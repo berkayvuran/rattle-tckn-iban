@@ -64,3 +64,5 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   which one runner would have needed in a row. The end of stage 1 (`assemble`, then the
   backend's code pieces in 16 shards) took over from here by itself. The first run's own
   one-machine `finish` job keeps going as a backup.
+- 20:18 UTC: `assemble` took 27 minutes: 34 rounds of the backend's survey, one after another,
+  then 418 code pieces to compute, which 16 shards now share.
