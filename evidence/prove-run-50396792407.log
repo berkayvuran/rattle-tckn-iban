@@ -1,0 +1,57 @@
+[Prove] cd "$WORK/rattle/rattle"
+[Prove] set -o pipefail
+[Prove] time bazel --output_user_root=/mnt/bazel build --disk_cache=/mnt/bazel-disk //tr/checks //tr/validate 2>&1 | tee "$WORK/prove.log"
+[Prove] 2026/12/18 21:58:44 Downloading https://releases.bazel.build/9.3.1/release/bazel-9.3.1-linux-x86_64...
+[Prove] Extracting Bazel installation...
+[Prove] Starting local Bazel server (9.3.1) and connecting to it...
+[Prove] INFO: Invocation ID: a0807bbd-95e6-4bc1-be6d-ec08d5b61af2
+[Prove] INFO: Analyzed 2 targets (175 packages loaded, 8157 targets configured).
+[Prove] INFO: Found 2 targets...
+[Prove] INFO: Elapsed time: 54.694s, Critical Path: 26.00s
+[Prove] INFO: 81 processes: 60 disk cache hit, 12 internal, 9 processwrapper-sandbox.
+[Prove] INFO: Build completed successfully, 81 total actions
+[Prove] real	0m58.969s
+[Prove] user	0m0.413s
+[Prove] sys	0m0.392s
+prove	Test	2026-12-18T21:59:51.7824092Z cd "$WORK/rattle/rattle"
+prove	Test	2026-12-18T21:59:51.7824341Z bazel --output_user_root=/mnt/bazel test --disk_cache=/mnt/bazel-disk //tr/checks:checks_test
+prove	Test	2026-12-18T21:59:51.7897325Z shell: /usr/bin/bash -e {0}
+prove	Test	2026-12-18T21:59:51.7897496Z env:
+prove	Test	2026-12-18T21:59:51.7897644Z   RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+prove	Test	2026-12-18T21:59:51.7897844Z   WORK: /mnt/w
+prove	Test	2026-12-18T21:59:51.8591894Z INFO: Invocation ID: 5f6d12e9-0907-4099-8c0a-b60778c43360
+prove	Test	2026-12-18T21:59:52.2251419Z 
+prove	Test	2026-12-18T21:59:52.4673543Z INFO: Analyzed target //tr/checks:checks_test (3 packages loaded, 27 targets configured).
+prove	Test	2026-12-18T21:59:54.0237135Z [60 / 71] Checking the contracts of //tr/checks:checks.tests; 1s disk-cache, processwrapper-sandbox
+prove	Test	2026-12-18T21:59:57.0984271Z [61 / 71] [Prepa] Checking the theorem of //tr/checks:checks_test_io_harness
+prove	Test	2026-12-18T21:59:59.0270421Z [63 / 71] Checking the theorem of //tr/checks:checks_test_harness; 1s disk-cache, processwrapper-sandbox ... (3 actions running)
+prove	Test	2026-12-18T22:00:01.0350318Z [64 / 71] Checking the theorem of //tr/checks:checks_test_harness; 3s disk-cache, processwrapper-sandbox ... (2 actions running)
+prove	Test	2026-12-18T22:00:03.0346746Z [65 / 71] Checking the theorem of //tr/checks:checks.tests; 5s disk-cache, processwrapper-sandbox
+prove	Test	2026-12-18T22:00:04.2697143Z [66 / 71] [Prepa] Checking the verdict of //tr/checks:checks_test_io_harness ... (2 actions, 0 running)
+prove	Test	2026-12-18T22:00:06.0332600Z [68 / 71] Checking the verdict of //tr/checks:checks_test_harness; 1s disk-cache, processwrapper-sandbox
+prove	Test	2026-12-18T22:00:11.2404966Z [69 / 71] [Prepa] RattlePublish tr/checks/checks_test_harness
+prove	Test	2026-12-18T22:00:11.3466697Z INFO: Found 1 test target...
+prove	Test	2026-12-18T22:00:11.3527536Z Target //tr/checks:checks_test up-to-date:
+prove	Test	2026-12-18T22:00:11.3528049Z   bazel-bin/tr/checks/checks_test.sh
+prove	Test	2026-12-18T22:00:11.3582531Z INFO: Elapsed time: 19.530s, Critical Path: 18.72s
+prove	Test	2026-12-18T22:00:11.3584231Z INFO: 22 processes: 6 internal, 17 processwrapper-sandbox.
+prove	Test	2026-12-18T22:00:11.3585410Z INFO: Build completed successfully, 22 total actions
+prove	Test	2026-12-18T22:00:11.3623818Z //tr/checks:checks_test                                                  PASSED in 0.0s
+prove	Test	2026-12-18T22:00:11.3651344Z 
+prove	Test	2026-12-18T22:00:11.3668168Z Executed 1 out of 1 test: 1 test passes.
+[Run] cd "$WORK/rattle/rattle"
+[Run] bazel --output_user_root=/mnt/bazel run --disk_cache=/mnt/bazel-disk //tr/validate -- \
+[Run]   19090909018 10000000147 TR391234501234567890123456 TR391234501234567890123465 || true
+[Run] INFO: Invocation ID: 80e750ca-cb57-4a2a-a704-ad7285bdf662
+[Run] INFO: Analyzed target //tr/validate:validate (1 packages loaded, 4 targets configured).
+[Run] INFO: Found 1 target...
+[Run] Target //tr/validate:validate up-to-date:
+[Run]   bazel-bin/tr/validate/validate
+[Run] INFO: Elapsed time: 0.331s, Critical Path: 0.02s
+[Run] INFO: 1 process: 14 action cache hit, 1 internal.
+[Run] INFO: Build completed successfully, 1 total action
+[Run] INFO: Running command line: bazel-bin/tr/validate/validate <args omitted>
+[Run] 19090909018: valid TC Kimlik No
+[Run] 10000000147: neither
+[Run] TR391234501234567890123456: valid Turkish IBAN
+[Run] TR391234501234567890123465: neither

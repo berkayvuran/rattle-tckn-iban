@@ -18,10 +18,12 @@ every proof checks** ([run 50396792407](https://github.com/berkayvuran/rattle-tc
 
 - [x] The rules, written as specs in AnTT: [`checks/specs/Lib.antt`](checks/specs/Lib.antt)
 - [x] The code and its contracts: [`checks/src/lib.rt`](checks/src/lib.rt)
-- [x] The lemmas that the proofs rest on, 17 of them, first checked with AnTT alone before the
-      compiler existed ([`lemmas/`](lemmas)); one needed a second try
-- [x] Rattle's compiler, bootstrapped from source on free runners: stage 1 in 2 h 7 min and
-      stage 2 in 32 min, with the slowest phases split across 16 machines at once
+- [x] The lemmas that the proofs rest on, 17 of them ([`lemmas/`](lemmas)): 16 checked with AnTT
+      alone before the compiler existed (one needed a second try), and one written after the
+      first proof build
+- [x] The first two of the five stages of Rattle's bootstrap, built from source on free runners:
+      stage 1 in 2 h 7 min and stage 2 in 32 min, with the slowest phases split across 16
+      machines at once
 - [x] The full proof check. The first build with a compiler left two goals open, both in the
       helper `digit`; one lemma and two short answers closed them, and the second build passed
 - [x] Seven deliberately broken copies of the code, each refused by the build for the right
@@ -31,10 +33,13 @@ every proof checks** ([run 50396792407](https://github.com/berkayvuran/rattle-tc
 From an empty repository to a passing build took 3 hours 33 minutes of wall time, about 15
 runner-hours on up to 20 free runners at once, and no money.
 
-The proofs were checked by the compiler of the bootstrap's stage 2 (`build/stage2/rattle`,
-sha256 `3afba12b…`), which is the whole compiler, built by stage 1. Proof checking runs in the
-part of it that is AnTT, which Cargo builds with full optimization in every stage, so a later
-stage checks the same proofs, only faster.
+The proofs were checked with the compiler of stage 2 of the bootstrap's five
+(`build/stage2/rattle`, sha256 `3afba12b…`): the whole compiler, built by stage 1. Its proof
+checker is its AnTT part, which Cargo builds with full optimization in every stage, which is why
+it was fast enough to use. Rattle's own bootstrap goes on to stages 3 to 5 and checks that stages
+4 and 5 are equal byte for byte; that check was not run here, and a re-check of the proofs with a
+later stage's compiler is still to come. [`evidence/`](evidence) keeps the logs, the compiler's
+hash and the proved commit.
 
 ### The broken copies
 
@@ -127,10 +132,19 @@ The short version, from [`HOW.md`](HOW.md):
 
 ## Check it yourself
 
-On a fork, run the workflow **Fast bootstrap** (`fast-bootstrap.yml`), which builds the compiler
-in about three hours on free runners, then **Prove** (`prove.yml`), which builds both crates,
-runs the tests and the tool, and tries the seven broken copies. With your own x86-64 Linux
-machine, build Rattle's compiler as its README says, copy `checks/` and `validate/` into
+This is the path that ran, all on free GitHub runners:
+
+1. **Fast bootstrap** (`fast-bootstrap.yml`, [run 50364296562](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50364296562)):
+   AnTT, then stage 1's parsing, names and translation phases.
+2. **Fast bootstrap, end of stage 1** (`fast-finish.yml`, [run 50367095019](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50367095019)),
+   started with `from_run` set to the first run: the backend's code pieces, the stage 1
+   executable, and stage 2.
+3. **Prove** (`prove.yml`, [run 50396792407](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50396792407)),
+   started with `bootstrap_run` set to the second run and `compiler_artifact` set to `stage2`:
+   the proof build, the tests, the tool, and the seven broken copies.
+
+On a fork, start the same three in the same order with the same inputs. With your own x86-64
+Linux machine, build Rattle's compiler as its README says, copy `checks/` and `validate/` into
 `rattle/tr/`, and run `bazel build //tr/checks //tr/validate` there.
 
 ## Layout
@@ -141,6 +155,7 @@ machine, build Rattle's compiler as its README says, copy `checks/` and `validat
 | [`validate/`](validate) | A command line tool that calls them |
 | [`lemmas/`](lemmas) | The proofs' lemmas as a plain AnTT project, checked before the compiler existed |
 | [`ci/`](ci) | The scripts that build the compiler on free runners, and the broken copies |
+| [`evidence/`](evidence) | The proof runs' and the broken copies' logs, the compiler's hash, the proved commit |
 | [`.github/workflows/`](.github/workflows) | The pipelines: bootstrap, proof check, lemma check |
 
 ## Credits

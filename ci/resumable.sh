@@ -1,3 +1,7 @@
+# Adapted from compile() and optimize() in rattle/bootstrap/steps.sh of
+# https://github.com/anthropics/rattle, Copyright 2026 Anthropic PBC, under the Apache License 2.0.
+# Changed: each step leaves a marker so a later job can resume, and the crates' chain and objects
+# can run on many machines.
 # Versions of compile() and optimize() from rattle/bootstrap/steps.sh that a later job can resume,
 # and that many runners can share. Each step leaves OUTPUT.ok when it finishes, and a step whose
 # marker exists does not run again. A step that a timeout killed leaves no marker, so it runs

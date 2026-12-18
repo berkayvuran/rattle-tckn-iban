@@ -1,0 +1,56 @@
+[subtraction]     23c23
+[subtraction]     <     (odd * 7 + even * 9) % 10 == tenth && (odd + even + tenth) % 10 == digit(id, 10)
+[subtraction]     ---
+[subtraction]     >     (odd * 7 - even) % 10 == tenth && (odd + even + tenth) % 10 == digit(id, 10)
+[subtraction] MUTANT subtraction: refused, as it should be. First errors:
+[subtraction]     ERROR: /mnt/w/rattle/rattle/tr/mutant/BUILD.bazel:4:15: Checking the theorem of //tr/mutant:checks.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule targ
+[subtraction]     error: `tckn_is_valid` has goals that its tactic doesn't prove
+[subtraction]         goal overflow_sub-odd, line 23 : even.result ≤ (odd.result * 7)
+[weight]     23c23
+[weight]     <     (odd * 7 + even * 9) % 10 == tenth && (odd + even + tenth) % 10 == digit(id, 10)
+[weight]     ---
+[weight]     >     (odd * 7 + even * 8) % 10 == tenth && (odd + even + tenth) % 10 == digit(id, 10)
+[weight] MUTANT weight: refused, as it should be. First errors:
+[weight]     ERROR: /mnt/w/rattle/rattle/tr/mutant/BUILD.bazel:4:15: Checking the theorem of //tr/mutant:checks.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule targ
+[weight]     error: `tckn_is_valid` has goals that its tactic doesn't prove
+[weight]         goal returns, line 23 : ⟦result ≡ specs.tckn_ok id.now⟧ where id = args.id, result = after-if-odd-tenth.value
+[leading-zero]     16c16
+[leading-zero]     <     if id.len() != 11 || !digits_only(id) || id[0] == b'0' {
+[leading-zero]     ---
+[leading-zero]     >     if id.len() != 11 || !digits_only(id) {
+[leading-zero] MUTANT leading-zero: refused, as it should be. First errors:
+[leading-zero]     ERROR: /mnt/w/rattle/rattle/tr/mutant/BUILD.bazel:4:15: Checking the theorem of //tr/mutant:checks.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule targ
+[leading-zero]     error: `tckn_is_valid` has goals that its tactic doesn't prove
+[leading-zero]         goal returns, line 23 : ⟦result ≡ specs.tckn_ok id.now⟧ where id = args.id, result = after-if-odd-tenth.value
+[last-digit]     23c23
+[last-digit]     <     (odd * 7 + even * 9) % 10 == tenth && (odd + even + tenth) % 10 == digit(id, 10)
+[last-digit]     ---
+[last-digit]     >     (odd * 7 + even * 9) % 10 == tenth && (odd + even + tenth) % 10 == digit(id, 9)
+[last-digit] MUTANT last-digit: refused, as it should be. First errors:
+[last-digit]     ERROR: /mnt/w/rattle/rattle/tr/mutant/BUILD.bazel:4:15: Checking the theorem of //tr/mutant:checks.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule targ
+[last-digit]     error: `tckn_is_valid` has goals that its tactic doesn't prove
+[last-digit]         goal returns, line 23 : ⟦result ≡ specs.tckn_ok id.now⟧ where id = args.id, result = after-if-odd-tenth.value
+[tr-order]     40c40
+[tr-order]     <     match mod97_digits((body * 10000 + 2927) % 97, &iban[2..4]) {
+[tr-order]     ---
+[tr-order]     >     match mod97_digits((body * 10000 + 2729) % 97, &iban[2..4]) {
+[tr-order] MUTANT tr-order: refused, as it should be. First errors:
+[tr-order]     ERROR: /mnt/w/rattle/rattle/tr/mutant/BUILD.bazel:4:15: Checking the theorem of //tr/mutant:checks.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule targ
+[tr-order]     error: `tr_iban_is_valid` has goals that its tactic doesn't prove
+[tr-order]         goal returns, line 43 : ⟦result ≡ specs.tr_iban_ok iban.now⟧ where iban = args.iban, result = match-mod97_digits-2.value
+[remainder]     41c41
+[remainder]     <         Some(remainder) => remainder == 1,
+[remainder]     ---
+[remainder]     >         Some(remainder) => remainder == 0,
+[remainder] MUTANT remainder: refused, as it should be. First errors:
+[remainder]     ERROR: /mnt/w/rattle/rattle/tr/mutant/BUILD.bazel:4:15: Checking the theorem of //tr/mutant:checks.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule targ
+[remainder]     error: `tr_iban_is_valid` has goals that its tactic doesn't prove
+[remainder]         goal returns, line 43 : ⟦result ≡ specs.tr_iban_ok iban.now⟧ where iban = args.iban, result = match-mod97_digits-2.value
+[check-digits]     40c40
+[check-digits]     <     match mod97_digits((body * 10000 + 2927) % 97, &iban[2..4]) {
+[check-digits]     ---
+[check-digits]     >     match mod97_digits((body * 10000 + 2927) % 97, &iban[2..3]) {
+[check-digits] MUTANT check-digits: refused, as it should be. First errors:
+[check-digits]     ERROR: /mnt/w/rattle/rattle/tr/mutant/BUILD.bazel:4:15: Checking the theorem of //tr/mutant:checks.tests failed: (Exit 1): rattle failed: error executing RattleTheorem command (from _library rule targ
+[check-digits]     error: `tr_iban_is_valid` has goals that its tactic doesn't prove
+[check-digits]         goal returns, line 43 : ⟦result ≡ specs.tr_iban_ok iban.now⟧ where iban = args.iban, result = match-mod97_digits-2.value

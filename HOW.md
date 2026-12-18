@@ -57,7 +57,8 @@ balanced by source size ([`fast-stages.yml`](.github/workflows/fast-stages.yml),
 [`ci/fast-stage.sh`](ci/fast-stage.sh)). A dry run on a free runner checks the scripts before a
 real stage reaches them ([`dry-run.yml`](.github/workflows/dry-run.yml)).
 
-The one-machine chain keeps running beside all this, in case the sharded run fails.
+The one-machine chain ran beside it at first, as a fallback, and was cancelled at 19:03 once the
+sharded run was well under way.
 
 ### 3. Don't wait for the compiler
 
@@ -121,9 +122,9 @@ What made it fast:
 - **Proving before the compiler was final.** The part of the compiler that checks proofs is AnTT,
   which Cargo builds with full optimization in every stage, so the stage 2 compiler checked the
   proofs while stages 3 and 4 were still building.
-- **Lemmas first.** The 17 lemmas about the specs were checked with AnTT alone while the
-  compiler built, so when the compiler arrived only the code's own goals were left. The default
-  tactic proved all but two of those.
+- **Lemmas first.** 16 lemmas about the specs were checked with AnTT alone while the compiler
+  built, so when the compiler arrived only the code's own goals were left. The default tactic
+  proved all but two of those, and a 17th lemma closed them.
 
 What went wrong:
 
