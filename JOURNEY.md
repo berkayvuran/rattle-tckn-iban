@@ -60,3 +60,7 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   The sharding works: after merging the 16 parsing shards, re-checking all 509 parsed modules
   took one minute, so AnTT's cache carries over between machines. Stage 1 has 2,679 translation
   batches, and the 16 translate shards started at 19:38.
+- 19:49 UTC: the 16 translate shards each took 7 to 11 minutes, about 2.4 runner-hours in all,
+  which one runner would have needed in a row. The end of stage 1 (`assemble`, then the
+  backend's code pieces in 16 shards) took over from here by itself. The first run's own
+  one-machine `finish` job keeps going as a backup.
