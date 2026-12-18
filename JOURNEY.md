@@ -56,3 +56,7 @@ Each entry is written when it happens: what ran, how long it took, and what brok
 - 19:15 UTC: third lemma check: all 16 declarations admitted. The three new ones (digit bounds in
   a form `omega` reads, and what a `Some` or `None` from the remainder helper says) passed on
   their first try.
+- 19:38 UTC: the names phase took 33 minutes, one crate after another (`core` alone took four).
+  The sharding works: after merging the 16 parsing shards, re-checking all 509 parsed modules
+  took one minute, so AnTT's cache carries over between machines. Stage 1 has 2,679 translation
+  batches, and the 16 translate shards started at 19:38.
