@@ -1,0 +1,59 @@
+-- A sandbox for the lemmas that the crate's proofs need, checked with AnTT alone while the
+-- Rattle compiler is still being built. The definitions are the crate's specs, with the same
+-- names imported from where Rattle's prelude takes them.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb
+from native.List use drop, get_or, length, take
+from std.Bool use Bool, cond, false, not, true, ◌&&◌
+from std.List use List, [], ◌++◌, ◌∷◌
+from std.Option use Option, none, some
+from std.Path use refl, sym, ◌≡◌
+
+-- ---- The specs
+
+abbrev pub is_digit : ℕ → Bool
+is_digit b = leb 48 b && leb b 57
+
+abbrev pub all_digits : List ℕ → Bool
+all_digits [] = true
+all_digits (b ∷ rest) = is_digit b && all_digits rest
+
+abbrev pub horner : ℕ → List ℕ → ℕ
+horner start [] = start
+horner start (v ∷ rest) = horner (start * 10 + v) rest
+
+abbrev pub values : List ℕ → List ℕ
+values [] = []
+values (b ∷ rest) = (b - 48) ∷ values rest
+
+abbrev pub mod97_after : ℕ → List ℕ → Option ℕ
+mod97_after start text = cond (all_digits text) (some (horner start (values text) % 97)) none
+
+-- ---- Lemmas
+
+pub all_digits-at : (text : List ℕ) (k : ℕ) → all_digits text ≡ true → k < length text
+    → is_digit (get_or text k 0) ≡ true
+all_digits-at [] k h lt = absurd omega
+all_digits-at (b ∷ rest) zero h lt = grind_qf
+all_digits-at (b ∷ rest) (suc k) h lt = all_digits-at rest k grind_qf omega
+
+pub horner-cong : (x y : ℕ) (vs : List ℕ) → x % 97 ≡ y % 97 → horner x vs % 97 ≡ horner y vs % 97
+horner-cong x y [] h = h
+horner-cong x y (v ∷ vs) h = horner-cong (x * 10 + v) (y * 10 + v) vs omega
+
+pub horner-append : (x : ℕ) (front back : List ℕ) → horner x (front ++ back) ≡ horner (horner x front) back
+horner-append x [] back = refl
+horner-append x (v ∷ front) back = horner-append (x * 10 + v) front back
+
+pub mod97_after-digit : (start b : ℕ) (rest : List ℕ) → is_digit b ≡ true
+    → mod97_after start (b ∷ rest) ≡ mod97_after ((start * 10 + (b - 48)) % 97) rest
+mod97_after-digit start b rest h =
+  grind (horner-cong ((start * 10 + (b - 48)) % 97) (start * 10 + (b - 48)) (values rest) omega)
+
+pub mod97_after-other : (start b : ℕ) (rest : List ℕ) → is_digit b ≡ false
+    → mod97_after start (b ∷ rest) ≡ none
+mod97_after-other start b rest h = grind_qf
+
+pub mod97_after-end : (start : ℕ) → start < 97 → mod97_after start [] ≡ some start
+mod97_after-end start h = grind

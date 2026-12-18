@@ -1,0 +1,43 @@
+# Checks lemmas/ with AnTT alone. AnTT takes about half an hour to build here, so it is cached.
+name: AnTT lemmas
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["lemmas/**", ".github/workflows/lemmas.yml"]
+
+env:
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rattle's source
+        run: |
+          git init -q third_party/rattle && cd third_party/rattle
+          git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
+          git checkout -q FETCH_HEAD
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/antt-bin
+          key: antt-${{ env.RATTLE_COMMIT }}
+
+      - name: Build AnTT
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          cd third_party/rattle/antt
+          rustup toolchain install
+          time cargo build --release -p antt
+          mkdir -p ~/antt-bin && cp target/release/antt ~/antt-bin/
+
+      - name: Check
+        run: |
+          cd lemmas
+          ~/antt-bin/antt check --allow-holes src/Lib.antt 2>&1 | tee check.log
+          ~/antt-bin/antt check src

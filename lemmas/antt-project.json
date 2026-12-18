@@ -1,0 +1,1 @@
+{"name": "sandbox", "mounts": {"std": "../third_party/rattle/antt/lib", "native": "../third_party/rattle/antt/lib/native"}, "native-extensions": ["nat"]}
