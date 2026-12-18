@@ -148,7 +148,16 @@ This is the path that ran, all on free GitHub runners:
    started with `bootstrap_run` set to the second run and `compiler_artifact` set to `stage2`:
    the proof build, the tests, the tool, and the seven broken copies.
 
-On a fork, start the same three in the same order with the same inputs. With your own x86-64
+Then, for the rest of the bootstrap and the re-check:
+
+4. **Fast bootstrap, stages 3 and 4** (`fast-stage34.yml`, [run 50397028342](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50397028342)),
+   with `from_run` set to the second run.
+5. **Fast bootstrap, stage 5 and the fixed point** (`fast-stage5.yml`, [run 50400045737](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50400045737)),
+   with `from_run` set to the fourth: stage 5 must equal stage 4 byte for byte.
+6. **Prove** with no inputs ([run 50399828902](https://github.com/berkayvuran/rattle-tckn-iban/actions/runs/50399828902)),
+   which takes the fastest compiler that a run has made, here stage 4's.
+
+On a fork, start the same runs in the same order with the same inputs. With your own x86-64
 Linux machine, build Rattle's compiler as its README says, copy `checks/` and `validate/` into
 `rattle/tr/`, and run `bazel build //tr/checks //tr/validate` there.
 
