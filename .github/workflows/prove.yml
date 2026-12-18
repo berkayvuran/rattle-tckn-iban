@@ -60,8 +60,12 @@ jobs:
             exit 0
           fi
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$WORK/compiler"
-          compiler=$(find "$WORK/compiler" -name rattle -type f | head -1)
-          echo "compiler: $name from run $run"; find "$WORK/compiler" -name timeline.txt -exec cat {} \;
+          # A stage's packed build folder, such as stage2, has the compiler inside.
+          if [ -e "$WORK/compiler/build.tar.zst" ]; then
+            (cd "$WORK/compiler" && zstd -d -c build.tar.zst | tar -x --wildcards 'build/stage*/rattle')
+          fi
+          compiler=$(find "$WORK/compiler" -name rattle -type f | sort | tail -1)
+          echo "compiler: $compiler, from $name of run $run"
           echo "ready=true" >> "$GITHUB_OUTPUT"
           echo "path=$compiler" >> "$GITHUB_OUTPUT"
           echo "sha=$(sha256sum "$compiler" | cut -c1-16)" >> "$GITHUB_OUTPUT"
@@ -146,7 +150,10 @@ jobs:
             done
           fi
           gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$WORK/compiler"
-          compiler=$(find "$WORK/compiler" -name rattle -type f | head -1)
+          if [ -e "$WORK/compiler/build.tar.zst" ]; then
+            (cd "$WORK/compiler" && zstd -d -c build.tar.zst | tar -x --wildcards 'build/stage*/rattle')
+          fi
+          compiler=$(find "$WORK/compiler" -name rattle -type f | sort | tail -1)
           [ "$(sha256sum "$compiler" | cut -c1-16)" = "${{ needs.prove.outputs.sha }}" ]
           git init -q "$WORK/rattle" && cd "$WORK/rattle"
           git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
