@@ -6,8 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       bootstrap_run:
-        description: The run of bootstrap.yml whose compiler to use (default, the last that finished)
+        description: The run whose compiler to use (default, the fastest compiler that any bootstrap made)
         required: false
+      compiler_artifact:
+        description: With bootstrap_run, the artifact that has the compiler
+        default: rattle-compiler
   push:
     paths: ["checks/**", "validate/**", "ci/mutants.sh", ".github/workflows/prove.yml"]
 
@@ -23,6 +26,10 @@ jobs:
   prove:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
+    outputs:
+      ready: ${{ steps.compiler.outputs.ready }}
+      path: ${{ steps.compiler.outputs.path }}
+      sha: ${{ steps.compiler.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
 
@@ -38,17 +45,26 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          run="${{ inputs.bootstrap_run }}"
-          [ -n "$run" ] || run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow bootstrap.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          # The fastest compiler that a bootstrap has made: stage 4 (O3) from either pipeline, else
+          # stage 3 (a dev build) from the fast one.
+          run="${{ inputs.bootstrap_run }}" name="${{ inputs.compiler_artifact }}"
           if [ -z "$run" ]; then
-            echo "::notice::No compiler yet: the bootstrap has not finished, so no proof was checked."
+            for name in rattle-compiler-stage4 rattle-compiler rattle-compiler-stage3; do
+              run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=1" --jq '.artifacts[0].workflow_run.id // empty')
+              [ -z "$run" ] || break
+            done
+          fi
+          if [ -z "$run" ]; then
+            echo "::notice::No compiler yet: no bootstrap has finished, so no proof was checked."
             echo "ready=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          gh run download "$run" -R "$GITHUB_REPOSITORY" -n rattle-compiler -D "$WORK/compiler"
-          echo "from bootstrap run $run"; cat "$WORK/compiler/done/timeline.txt"
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$WORK/compiler"
+          compiler=$(find "$WORK/compiler" -name rattle -type f | head -1)
+          echo "compiler: $name from run $run"; find "$WORK/compiler" -name timeline.txt -exec cat {} \;
           echo "ready=true" >> "$GITHUB_OUTPUT"
-          echo "sha=$(sha256sum "$WORK/compiler/rattle" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "path=$compiler" >> "$GITHUB_OUTPUT"
+          echo "sha=$(sha256sum "$compiler" | cut -c1-16)" >> "$GITHUB_OUTPUT"
 
       - name: Rattle's source, with this repository's crates under tr/
         if: steps.compiler.outputs.ready == 'true'
@@ -56,15 +72,15 @@ jobs:
           git init -q "$WORK/rattle" && cd "$WORK/rattle"
           git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
           git checkout -q FETCH_HEAD
-          install -D -m 755 "$WORK/compiler/rattle" rattle/build/rattle
+          install -D -m 755 "${{ steps.compiler.outputs.path }}" rattle/build/rattle
           mkdir -p rattle/tr && cp -r "$GITHUB_WORKSPACE/checks" "$GITHUB_WORKSPACE/validate" rattle/tr/
 
-      - name: Bazel's cache
+      - name: Bazel's cache, with the library's proofs from earlier runs
         if: steps.compiler.outputs.ready == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: /mnt/bazel-disk
-          key: prove-${{ env.RATTLE_COMMIT }}-${{ steps.compiler.outputs.sha }}-${{ hashFiles('checks/**', 'validate/**') }}
+          key: prove-${{ env.RATTLE_COMMIT }}-${{ steps.compiler.outputs.sha }}-${{ github.run_id }}
           restore-keys: prove-${{ env.RATTLE_COMMIT }}-${{ steps.compiler.outputs.sha }}-
 
       - name: Prove
@@ -73,6 +89,13 @@ jobs:
           cd "$WORK/rattle/rattle"
           set -o pipefail
           time bazel --output_user_root=/mnt/bazel build --disk_cache=/mnt/bazel-disk //tr/checks //tr/validate 2>&1 | tee "$WORK/prove.log"
+
+      - name: Keep Bazel's cache, even if a proof failed
+        if: always() && steps.compiler.outputs.ready == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: /mnt/bazel-disk
+          key: prove-${{ env.RATTLE_COMMIT }}-${{ steps.compiler.outputs.sha }}-${{ github.run_id }}
 
       - name: Test
         if: steps.compiler.outputs.ready == 'true'
@@ -87,13 +110,52 @@ jobs:
           bazel --output_user_root=/mnt/bazel run --disk_cache=/mnt/bazel-disk //tr/validate -- \
             19090909018 10000000147 TR391234501234567890123456 TR391234501234567890123465 || true
 
-      - name: Broken on purpose
-        if: steps.compiler.outputs.ready == 'true'
-        run: ci/mutants.sh "$WORK/rattle/rattle"
-
       - uses: actions/upload-artifact@v4
         if: always() && steps.compiler.outputs.ready == 'true'
         with:
           name: prove-log
           path: ${{ env.WORK }}/prove.log
           retention-days: 30
+
+  # Each copy breaks the code in one way and must fail to build, on a runner of its own.
+  mutants:
+    needs: prove
+    if: needs.prove.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mutant: [subtraction, weight, leading-zero, last-digit, tr-order, remainder, check-digits]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Room
+        run: |
+          sudo mkdir -p "$WORK" && sudo chown "$USER" "$WORK"
+          sudo fallocate -l 16G /mnt/swap-rattle && sudo chmod 600 /mnt/swap-rattle
+          sudo mkswap /mnt/swap-rattle > /dev/null && sudo swapon /mnt/swap-rattle
+      - name: The same compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="${{ inputs.bootstrap_run }}" name="${{ inputs.compiler_artifact }}"
+          if [ -z "$run" ]; then
+            for name in rattle-compiler-stage4 rattle-compiler rattle-compiler-stage3; do
+              run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=1" --jq '.artifacts[0].workflow_run.id // empty')
+              [ -z "$run" ] || break
+            done
+          fi
+          gh run download "$run" -R "$GITHUB_REPOSITORY" -n "$name" -D "$WORK/compiler"
+          compiler=$(find "$WORK/compiler" -name rattle -type f | head -1)
+          [ "$(sha256sum "$compiler" | cut -c1-16)" = "${{ needs.prove.outputs.sha }}" ]
+          git init -q "$WORK/rattle" && cd "$WORK/rattle"
+          git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
+          git checkout -q FETCH_HEAD
+          install -D -m 755 "$compiler" rattle/build/rattle
+          mkdir -p rattle/tr && cp -r "$GITHUB_WORKSPACE/checks" "$GITHUB_WORKSPACE/validate" rattle/tr/
+      - uses: actions/cache/restore@v4
+        with:
+          path: /mnt/bazel-disk
+          key: prove-${{ env.RATTLE_COMMIT }}-${{ needs.prove.outputs.sha }}-${{ github.run_id }}
+      - name: Broken on purpose, ${{ matrix.mutant }}
+        run: ci/mutants.sh "$WORK/rattle/rattle" ${{ matrix.mutant }}

@@ -2,9 +2,11 @@
 # Breaks the validators on purpose, one way at a time, and checks that each broken copy fails to
 # build. A contract that a wrong body could still meet would say too little.
 #
-# Usage: mutants.sh RATTLE_FOLDER (with this repository's crates already under tr/)
+# Usage: mutants.sh RATTLE_FOLDER [NAME] (with this repository's crates already under tr/). With a
+# NAME it tries only that one.
 set -uo pipefail
 cd "$1"
+only=${2:-}
 
 # Each line: a name, then a sed expression for checks/src/lib.rt.
 mutants=(
@@ -20,6 +22,7 @@ mutants=(
 status=0
 for mutant in "${mutants[@]}"; do
   name=${mutant%%|*} edit=${mutant#*|}
+  [ -z "$only" ] || [ "$only" = "$name" ] || continue
   rm -rf "tr/mutant"
   cp -r tr/checks tr/mutant
   sed -i "$edit" tr/mutant/src/lib.rt
