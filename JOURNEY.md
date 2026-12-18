@@ -48,3 +48,8 @@ Each entry is written when it happens: what ran, how long it took, and what brok
   shards by itself, so the pipeline needs no one to start its next part. The one-machine chain
   was cancelled to free its runner: the fast pipeline is past the point where it could fail by
   design, and the chain could not have finished in useful time.
+- 19:03 UTC: the 16 parsing shards each ran their 32 batches in under a minute (about 5 s a
+  batch), and the backend's theorem checked in 74 s. Parsing turned out cheap; the cost is
+  further on. The names phase, which goes one crate at a time, started at 19:03:42.
+- 19:06 UTC: README rewritten for readers, and the experiment announced on LinkedIn as in
+  progress, with no claim about proofs that haven't been checked.
