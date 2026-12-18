@@ -1,0 +1,43 @@
+# Checks the many-runner scripts without running a compiler: the make file of stage 2's chain,
+# and how the crates fall into shards.
+name: Dry run
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["ci/resumable.sh", "ci/in-steps.sh", "ci/fast-stage.sh", "ci/patch-stage0.py", ".github/workflows/dry-run.yml"]
+
+env:
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+
+jobs:
+  dry:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rattle's source
+        run: |
+          git init -q third_party/rattle && cd third_party/rattle
+          git fetch -q --depth 1 https://github.com/anthropics/rattle.git "$RATTLE_COMMIT"
+          git checkout -q FETCH_HEAD
+      - name: The patch applies, twice
+        run: |
+          python3 ci/patch-stage0.py third_party/rattle/rattle
+          python3 ci/patch-stage0.py third_party/rattle/rattle
+          cd third_party/rattle && git diff --stat
+      - name: Stage 2's chain as a make file, dry
+        run: |
+          cd third_party/rattle/rattle
+          mkdir -p build/stage1 build/stage2 && touch build/stage1/bootstrap && chmod +x build/stage1/bootstrap
+          DRY_RUN=1 "$GITHUB_WORKSPACE/ci/in-steps.sh" chain_all build/stage1/bootstrap build/stage2 | head -20
+          echo "targets: $(grep -c '^[a-z_0-9]*:' build/stage2/chain.mk)"
+          sed -n '1,3p' build/stage2/chain.mk | cut -c1-300
+      - name: Shards
+        run: |
+          cd third_party/rattle/rattle
+          for i in $(seq 0 15); do
+            crates=$(SHARD_INDEX=$i SHARD_COUNT=16 "$GITHUB_WORKSPACE/ci/in-steps.sh" my_crates)
+            echo "shard $i: $(echo "$crates" | wc -l) crates: $(echo $crates | cut -c1-150)"
+          done
+          total=$(for i in $(seq 0 15); do SHARD_INDEX=$i SHARD_COUNT=16 "$GITHUB_WORKSPACE/ci/in-steps.sh" my_crates; done | sort | uniq | wc -l)
+          echo "distinct crates over all shards: $total"
